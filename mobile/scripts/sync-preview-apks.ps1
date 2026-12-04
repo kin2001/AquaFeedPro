@@ -81,6 +81,14 @@ try {
 
         Push-Location -LiteralPath (Join-Path $checkout 'mobile')
         try {
+            $lockHash = (Get-FileHash -LiteralPath 'package-lock.json' -Algorithm SHA256).Hash
+            $installedLock = Join-Path $StateDirectory 'mobile-lock.sha256'
+            if (!(Test-Path -LiteralPath 'node_modules/expo-router/package.json') -or
+                !(Test-Path -LiteralPath $installedLock) -or
+                (Get-Content -LiteralPath $installedLock) -ne $lockHash) {
+                Invoke-Checked 'npm.cmd' @('ci', '--no-audit', '--no-fund', '--cache', (Join-Path $StateDirectory 'npm-cache'))
+                Set-Content -LiteralPath $installedLock -Value $lockHash -Encoding ascii
+            }
             $eas = @('--yes', "eas-cli@$easVersion")
             $builds = Invoke-Checked 'npx.cmd' ($eas + @(
                 'build:list', '--platform', 'android', '--build-profile', 'preview',
