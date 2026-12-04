@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 
 import { requestAppApi } from "./device-access";
-import type { MonitoringSnapshot } from "./monitoring";
+import type { MetricSnapshot, MonitoringSnapshot } from "./monitoring";
 
 export type ManualTarget = {
   nozzle_number: 1 | 2;
@@ -140,15 +140,32 @@ function sameTargets(left: ManualTarget[], right: ManualTarget[]) {
 }
 
 export function manualInventoryIssue(
-  snapshot: MonitoringSnapshot | null,
+  snapshot: MetricSnapshot | MonitoringSnapshot | null,
   targets: ManualTarget[],
 ) {
-  const sample = snapshot?.latest_sample;
+  let remainingG: number | null | undefined;
+  if (snapshot && "resources" in snapshot) {
+    const feed = snapshot.resources.feed;
+    // Match the server's admission window for measured feed stock.
+    if (
+      feed.quality === "valid" &&
+      feed.time_basis === "measured" &&
+      feed.age_seconds !== null &&
+      feed.age_seconds >= 0 &&
+      feed.age_seconds <= 30
+    ) {
+      remainingG = feed.latest?.observation.feed_remaining_g;
+    }
+  } else {
+    const sample = snapshot?.latest_sample;
+    if (sample?.feed_quality === "valid" && sample.feed_freshness === "fresh") {
+      remainingG = sample.feed_remaining_g;
+    }
+  }
   if (
-    !sample ||
-    sample.feed_quality !== "valid" ||
-    sample.feed_freshness !== "fresh" ||
-    typeof sample.feed_remaining_g !== "number"
+    typeof remainingG !== "number" ||
+    !Number.isFinite(remainingG) ||
+    remainingG < 0
   )
     return "A fresh, valid measured feed-stock reading is required before feeding.";
   const hasFixedPortion = targets.some(
@@ -159,9 +176,9 @@ export function manualInventoryIssue(
       total + (target.dose.mode === "grams" ? target.dose.amount_g : 0),
     0,
   );
-  if (requestedG > sample.feed_remaining_g)
+  if (requestedG > remainingG)
     return "The selected doses exceed the feeder's measured remaining stock.";
-  return hasFixedPortion && requestedG >= sample.feed_remaining_g
+  return hasFixedPortion && requestedG >= remainingG
     ? "Measured stock must leave a positive remainder for a supported fixed portion."
     : null;
 }
