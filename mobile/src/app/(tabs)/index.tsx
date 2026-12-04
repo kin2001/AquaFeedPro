@@ -59,7 +59,6 @@ import {
   readMetricSnapshot,
   metricReportState,
   type MetricSnapshot,
-  type MetricResource,
   type DoGraph,
   type GraphWindow,
   type MonitoringSnapshot,
@@ -400,25 +399,6 @@ export default function HomeScreen() {
       ? null
       : feedResource.age_seconds + elapsedSeconds
     : doAge;
-  const metricMetadata = (resource: MetricResource | undefined) => {
-    const read = resource?.latest;
-    if (!read) return "No observation received";
-    const time = (instant: string) =>
-      new Intl.DateTimeFormat("en-PH", {
-        timeZone: "Asia/Manila",
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-        second: "2-digit",
-      }).format(new Date(instant));
-    return (
-      (read.observed_at
-        ? `${read.time_basis === "captured" ? "Captured" : "Observed"} ${time(read.observed_at)}`
-        : `Observation time unknown${read.observation.captured_at ? " · Capture recorded " + time(read.observation.captured_at) + " (unverified)" : ""}`) +
-      ` · Received ${time(read.received_at)} · Asia/Manila`
-    );
-  };
   const reporting =
     metrics && metricNow !== null
       ? metricReportState(
@@ -449,6 +429,7 @@ export default function HomeScreen() {
         ":" +
         (independentTelemetry ? "independent" : "legacy");
       let active = true;
+      const graphController = new AbortController();
       const isCurrent = () =>
         active &&
         sameDeviceRequestScope(scope, scopeRef.current) &&
@@ -473,7 +454,12 @@ export default function HomeScreen() {
         async graph() {
           return {
             graphRequestedWindow: requestedWindow,
-            graph: await readDoGraph(installationId, deviceId, requestedWindow),
+            graph: await readDoGraph(
+              installationId,
+              deviceId,
+              requestedWindow,
+              graphController.signal,
+            ),
             graphError: null,
           };
         },
@@ -639,6 +625,7 @@ export default function HomeScreen() {
       });
       return () => {
         active = false;
+        graphController.abort();
         if (providerLoadRef.current) providerLoadRef.current = null;
         clearInterval(clock);
         appState.remove();
@@ -985,19 +972,12 @@ export default function HomeScreen() {
               {doStatus}
             </Text>
           ) : null}
-          {metrics ? (
-            <View>
-              <Text style={Typography.supporting}>
-                {metricMetadata(doResource)}
-              </Text>
-              <Text style={Typography.supporting}>
-                {applied?.oxygen_report_interval_seconds == null
-                  ? "Reporting interval not configured"
-                  : `Reporting every ${applied.oxygen_report_interval_seconds < 3600 ? applied.oxygen_report_interval_seconds + " seconds" : applied.oxygen_report_interval_seconds / 3600 + " hours"} · ${reporting.replace("_", " ")}. Cadence is not measurement freshness.`}
-              </Text>
-            </View>
+          {doSensor && reporting === "overdue" ? (
+            <Text style={[Typography.supporting, styles.doStatus]}>
+              Oxygen report overdue
+            </Text>
           ) : null}
-          {graph && points.length ? (
+          {graph && validValues.length > 0 ? (
             <>
               <View style={styles.chart}>
                 <View style={styles.graphRow}>
@@ -1179,7 +1159,7 @@ export default function HomeScreen() {
             </>
           ) : graph ? (
             <Text style={[Typography.supporting, styles.graphNote]}>
-              No readings in this range.
+              No oxygen readings in this range.
             </Text>
           ) : graphError ? (
             <Text style={[Typography.supporting, styles.graphNote]}>
@@ -1187,6 +1167,9 @@ export default function HomeScreen() {
             </Text>
           ) : (
             <View style={styles.graphNote}>
+              <Text accessibilityRole="text" style={Typography.supporting}>
+                Loading oxygen history…
+              </Text>
               <Skeleton height={168} />
             </View>
           )}
@@ -1299,11 +1282,6 @@ export default function HomeScreen() {
               <Text style={[Typography.supporting, styles.panelSection]}>
                 {feedStatus}
               </Text>
-              {metrics ? (
-                <Text style={Typography.supporting}>
-                  {metricMetadata(feedResource)}
-                </Text>
-              ) : null}
             </View>
             <View style={styles.panelDivider} />
             <Pressable

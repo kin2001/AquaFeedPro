@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
   push:
     branches:
       - main
@@ -148,10 +149,10 @@ jobs:
           const config = 'project_id = "aquafeed-t04-public-types-ci"\n\n[db]\nport = 54322\n';
           assert.deepEqual(p.ephemeral_config, {relative_path:'supabase/config.toml',relative_to:'cli_cwd',content:config,sha256:sha(config)});
           const files = (await readdir('supabase/migrations')).filter(file => /^\d{14}_.*\.sql$/.test(file)).sort();
-          assert.equal(files.length, 27); assert.equal(files.at(-1), '20261114001500_backend_device_sync.sql');
+          assert.equal(files.length, 28); assert.equal(files.at(-1), '20261114001600_backend_do_graph_query.sql');
           const expected = await Promise.all(files.map(async file => ({file,sha256:sha(await readFile(`supabase/migrations/${file}`))})));
           assert.deepEqual(p.migrations, expected);
-          console.log('Validated complete public-only artifact and exact 27-migration provenance; strict outcome is unchanged.');
+          console.log('Validated complete public-only artifact and exact 28-migration provenance; strict outcome is unchanged.');
           NODE
       - name: Retain public types and sanitized generation provenance only
         if: always() && steps.public_artifact_validated.outcome == 'success'
@@ -226,3 +227,27 @@ jobs:
           cache-dependency-path: contracts/requirements.txt
       - run: python -m pip install -r requirements.txt
       - run: python scripts/validate.py
+
+  android-preview-ready:
+    name: android-preview-ready
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft &&
+      (github.base_ref == 'feat/backend-improvement' || github.event.pull_request.number == 79)
+    needs: [mobile, backend-baseline, simulator, contracts]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record the tested merge commit
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          jq -n --argjson number "$PR_NUMBER" --arg head "$PR_HEAD" --arg commit "$GITHUB_SHA" \
+            '{number: $number, head: $head, commit: $commit}' > preview-request.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-preview-request-${{ github.run_attempt }}
+          path: preview-request.json
+          if-no-files-found: error
+          retention-days: 14

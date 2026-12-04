@@ -285,8 +285,8 @@ instrumentation/aggregate/Edge and C2 integration require separate release.
 ## Task 8 atomic sync and selected-device cutover
 
 The final Task 8 gate extends the earlier publisher-only checks above. The
-disposable baseline applies all 27 migrations through
-`20261114001500_backend_device_sync.sql` and runs
+disposable baseline applies all 28 migrations through
+`20261114001600_backend_do_graph_query.sql` and runs
 `backend_device_sync.sql` and `backend_resource_updates.sql`. The warning
 fixture is confined to the guarded disposable database. Strict public-type
 verification checks the generated artifact and the full migration provenance.

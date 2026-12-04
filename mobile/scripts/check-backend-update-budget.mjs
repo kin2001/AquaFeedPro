@@ -206,6 +206,7 @@ function createViewer(index, time, revisionsFor) {
     };
     const globals = {
       ...time,
+      AbortController,
       installationId,
       deviceId,
       currentScope,

@@ -1022,7 +1022,14 @@ assert.equal(
   "Space respects the same tabPress prevention as taps/drags",
 );
 listeners.get("keyboardDidShow")();
-assert.equal(dock.render(), null, "dock leaves keyboard input unobscured");
+const hiddenDock = dock.render();
+assert.ok(
+  hiddenDock,
+  "the keyboard must keep the gesture's native view mounted",
+);
+assert.equal(hiddenDock.props.pointerEvents, "none");
+assert.equal(hiddenDock.props.importantForAccessibility, "no-hide-descendants");
+assert.ok(hiddenDock.props.style.some((style) => style?.opacity === 0));
 listeners.get("keyboardDidHide")();
 assert.ok(dock.render());
 dock.unmount();
@@ -1077,6 +1084,16 @@ const sheet = harness(() =>
 );
 let modal = sheet.render();
 animations.at(-1).finish();
+for (const platform of ["android", "ios", "web"]) {
+  native.Platform.OS = platform;
+  const wrapper = sheet.render().props.children;
+  assert.equal(
+    wrapper.props.enabled,
+    platform !== "web",
+    platform + ": native sheets apply keyboard padding",
+  );
+}
+native.Platform.OS = "web";
 keyboardVisible = true;
 const beforeKeyboardBack = animations.length;
 modal.props.onRequestClose();

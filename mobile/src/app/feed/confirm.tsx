@@ -34,7 +34,7 @@ import {
   type PendingManualFeed,
   type ManualTarget,
 } from "@/lib/manual-feed";
-import { readMonitoringSnapshot } from "@/lib/monitoring";
+import { readMetricSnapshot, readMonitoringSnapshot } from "@/lib/monitoring";
 
 type NozzleChoice = "1" | "2" | "both";
 type LegDose =
@@ -583,10 +583,10 @@ export default function FeedConfirmationScreen() {
     setBusy(true);
     setMessage(null);
     try {
-      const snapshot = await readMonitoringSnapshot(
-        scopeInstallationId,
-        scopeDeviceId,
-      );
+      const readStock = device.capabilities.independentTelemetry
+        ? readMetricSnapshot
+        : readMonitoringSnapshot;
+      const snapshot = await readStock(scopeInstallationId, scopeDeviceId);
       if (!isCurrent()) return;
       const inventoryIssue = manualInventoryIssue(snapshot, targets);
       if (inventoryIssue) {

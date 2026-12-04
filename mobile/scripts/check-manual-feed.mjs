@@ -253,6 +253,53 @@ const measuredSnapshot = (
     feed_quality: quality,
   },
 });
+const metricSnapshot = (
+  remaining,
+  age = 3,
+  timeBasis = "measured",
+  quality = "valid",
+) => ({
+  resources: {
+    feed: {
+      latest: { observation: { feed_remaining_g: remaining } },
+      age_seconds: age,
+      time_basis: timeBasis,
+      quality,
+    },
+  },
+});
+const fiveGramDose = [
+  { nozzle_number: 1, dose: { mode: "grams", amount_g: 5 } },
+];
+assert.equal(
+  api.manualInventoryIssue(metricSnapshot(3770.2), fiveGramDose),
+  null,
+);
+assert.equal(
+  api.manualInventoryIssue(metricSnapshot(5, 30), fiveGramDose),
+  null,
+);
+for (const snapshot of [
+  metricSnapshot(10, 30.001),
+  metricSnapshot(10, -1),
+  metricSnapshot(10, null),
+  metricSnapshot(10, 3, "captured"),
+  metricSnapshot(10, 3, "unknown"),
+  metricSnapshot(10, 3, "measured", "unknown"),
+  metricSnapshot(null),
+  {
+    resources: { feed: { ...metricSnapshot(10).resources.feed, latest: null } },
+  },
+]) {
+  assert.match(
+    api.manualInventoryIssue(snapshot, fiveGramDose),
+    /fresh, valid measured/,
+  );
+}
+assert.match(
+  api.manualInventoryIssue(metricSnapshot(4), fiveGramDose),
+  /exceed.*remaining stock/,
+);
 const combinedTwentyFiveKg = [
   { nozzle_number: 1, dose: { mode: "grams", amount_g: 10000 } },
   { nozzle_number: 2, dose: { mode: "grams", amount_g: 15000 } },
@@ -807,6 +854,7 @@ const uiDevice = {
   contactFreshness: "fresh",
   capabilitiesRevision: 1,
   capabilities: {
+    independentTelemetry: true,
     nozzles: { 1: uiCapability, 2: uiCapability },
     schedulerWakeGraceMs: 1000,
   },
@@ -823,6 +871,7 @@ let finishRecovery;
 let failRecovery;
 let savedUiFeed = null;
 let uiSubmissions = [];
+const stockReaders = [];
 const uiCommand = {
   status: "completed",
   safety_lockout: false,
@@ -845,7 +894,7 @@ const uiServices = {
     }),
   reconcileManualFeed: async () => uiCommand,
   manualInventoryNotice: () => null,
-  manualInventoryIssue: () => null,
+  manualInventoryIssue: api.manualInventoryIssue,
   submitManualFeed: async (...args) => {
     uiSubmissions.push(args);
     return uiCommand;
@@ -885,7 +934,19 @@ vm.runInNewContext(
         "@/lib/device-access": { useDeviceAccess: () => uiAccess },
         "@/lib/device-updates": { useDeviceUpdates: () => null },
         "@/lib/manual-feed": uiServices,
-        "@/lib/monitoring": { readMonitoringSnapshot: async () => ({}) },
+        "@/lib/monitoring": {
+          readMetricSnapshot: async () => {
+            stockReaders.push("metric");
+            return metricSnapshot(3770.2);
+          },
+          readMonitoringSnapshot: async () => {
+            stockReaders.push("legacy");
+            return measuredSnapshot(
+              20000,
+              uiDevice.capabilities.independentTelemetry ? "stale" : "fresh",
+            );
+          },
+        },
       })[name] ?? {},
   },
 );
@@ -920,6 +981,7 @@ assert.equal(
   1,
   "same-frame repeated confirmation sends only once",
 );
+assert.deepEqual(stockReaders, ["metric"]);
 submitFromSameFrame();
 await uiFlush();
 assert.equal(
@@ -1034,6 +1096,20 @@ assert.equal(
   "selection changes cannot retarget confirmation",
 );
 uiAccess = { ...uiAccess, selectedDeviceId: deviceId, scopeRevision: 1 };
+
+uiDevice.capabilities.independentTelemetry = false;
+const legacyUi = uiHarness(() => uiExports.default());
+legacyUi.render();
+await uiFlush();
+finishRecovery();
+await uiFlush();
+confirmButton(legacyUi.render()).props.onPress();
+await uiFlush();
+finishRecovery();
+await uiFlush();
+assert.deepEqual(stockReaders, ["metric", "legacy"]);
+assert.equal(uiSubmissions.length, 2, "a legacy feeder can still submit");
+uiDevice.capabilities.independentTelemetry = true;
 
 const scheduleHelpers = {};
 vm.runInNewContext(

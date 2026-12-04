@@ -32,6 +32,7 @@ declare
   boot constant uuid := '65000000-0000-4000-8000-000000000001';
   t timestamptz := (clock_timestamp() at time zone 'Asia/Manila')::date::timestamp at time zone 'Asia/Manila';
   r jsonb; r2 jsonb; sample jsonb; first_id text; n integer;
+  graph_window text; graph_count integer;
   sid uuid:=gen_random_uuid(); sid2 uuid:=gen_random_uuid(); sid3 uuid:=gen_random_uuid(); sid4 uuid:=gen_random_uuid(); before_rows jsonb;
 begin
   insert into auth.users(instance_id,id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,is_anonymous)
@@ -66,6 +67,20 @@ begin
     values(d,boot,900,null,'invalid',null,'error',null,null,'unavailable',null,clock_timestamp());
   r2:=public.backend_metric_history(d,installation,null,'all',null,null,'unknown');
   perform pg_temp.check_history(jsonb_array_length(r2->'observations')=2 and r2#>'{observations,0,observed_at}'='null'::jsonb and r2#>>'{observations,0,time_basis}'='unknown','unknown original clocks remain null and error quality survives');
+  -- A recent legacy DO reading and an untrusted clock must survive every window.
+  insert into public.device_telemetry(device_id,boot_id,sample_sequence,measured_at,time_quality,do_mg_l,do_quality,feed_remaining_g,feed_percent,feed_quality,calibration_revision,received_at)
+    values(d,boot,901,clock_timestamp()-interval '2 seconds','synced',6.25,'valid',null,null,'unavailable',null,clock_timestamp());
+  for graph_window, graph_count in select * from (values ('1h',60),('6h',72),('24h',96)) w loop
+    r2:=public.backend_metric_do_graph(d,installation,gen_random_uuid(),graph_window,graph_count);
+    perform pg_temp.check_history(r2->>'status'='ok' and r2->>'window'=graph_window and jsonb_array_length(r2->'samples')=graph_count,'graph preserves every selector and bucket count');
+    perform pg_temp.check_history(exists(select 1 from jsonb_array_elements(r2->'samples') b where b#>>'{observation,stable_identity}'='legacy:do:'||boot||':901'),'recent legacy DO reaches every range');
+    perform pg_temp.check_history((r2->>'invalid_time_sample_count')::int >= 1,'untrusted DO clock is counted by receipt');
+  end loop;
+  perform pg_temp.check_history(
+    to_regclass('public.device_metric_observations_do_observed_at_idx') is not null and
+    to_regclass('public.device_metric_observations_do_unknown_received_at_idx') is not null and
+    strpos(pg_get_functiondef('public.backend_metric_do_graph(uuid,uuid,uuid,text,integer)'::regprocedure),'private.backend_history_observations(')=0,
+    'DO graph must filter indexed telemetry ranges before assembling readings');
   -- Late previous-day execution is filtered by actual source time, not upload or schedule due time.
   perform pg_temp.feed_fixture(d,sid,t-interval '1 minute',t+interval '7 minutes','running','synced');
   perform pg_temp.feed_fixture(d,sid2,t-interval '2 minutes',t+interval '7 minutes','completed','rtc');
