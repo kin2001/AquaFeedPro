@@ -1529,8 +1529,9 @@ export function Sheet({
       }}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        enabled={Platform.OS !== "web"}
+        // Android's native dialog already resizes for the keyboard.
+        behavior="padding"
+        enabled={Platform.OS === "ios"}
         style={[styles.sheetScrim, { paddingTop }]}
       >
         <View

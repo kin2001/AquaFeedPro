@@ -1077,6 +1077,16 @@ const sheet = harness(() =>
 );
 let modal = sheet.render();
 animations.at(-1).finish();
+for (const platform of ["android", "ios", "web"]) {
+  native.Platform.OS = platform;
+  const wrapper = sheet.render().props.children;
+  assert.equal(
+    wrapper.props.enabled,
+    platform === "ios",
+    platform + ": only iOS overrides the modal's keyboard layout",
+  );
+}
+native.Platform.OS = "web";
 keyboardVisible = true;
 const beforeKeyboardBack = animations.length;
 modal.props.onRequestClose();
