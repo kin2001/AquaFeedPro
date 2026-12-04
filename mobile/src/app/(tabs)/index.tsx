@@ -429,6 +429,7 @@ export default function HomeScreen() {
         ":" +
         (independentTelemetry ? "independent" : "legacy");
       let active = true;
+      const graphController = new AbortController();
       const isCurrent = () =>
         active &&
         sameDeviceRequestScope(scope, scopeRef.current) &&
@@ -453,7 +454,12 @@ export default function HomeScreen() {
         async graph() {
           return {
             graphRequestedWindow: requestedWindow,
-            graph: await readDoGraph(installationId, deviceId, requestedWindow),
+            graph: await readDoGraph(
+              installationId,
+              deviceId,
+              requestedWindow,
+              graphController.signal,
+            ),
             graphError: null,
           };
         },
@@ -619,6 +625,7 @@ export default function HomeScreen() {
       });
       return () => {
         active = false;
+        graphController.abort();
         if (providerLoadRef.current) providerLoadRef.current = null;
         clearInterval(clock);
         appState.remove();
@@ -970,7 +977,7 @@ export default function HomeScreen() {
               Oxygen report overdue
             </Text>
           ) : null}
-          {graph && points.length ? (
+          {graph && validValues.length > 0 ? (
             <>
               <View style={styles.chart}>
                 <View style={styles.graphRow}>
@@ -1152,7 +1159,7 @@ export default function HomeScreen() {
             </>
           ) : graph ? (
             <Text style={[Typography.supporting, styles.graphNote]}>
-              No readings in this range.
+              No oxygen readings in this range.
             </Text>
           ) : graphError ? (
             <Text style={[Typography.supporting, styles.graphNote]}>
@@ -1160,6 +1167,9 @@ export default function HomeScreen() {
             </Text>
           ) : (
             <View style={styles.graphNote}>
+              <Text accessibilityRole="text" style={Typography.supporting}>
+                Loading oxygen history…
+              </Text>
               <Skeleton height={168} />
             </View>
           )}

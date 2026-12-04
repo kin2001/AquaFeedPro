@@ -578,8 +578,12 @@ async function callAppApi(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   body?: unknown,
   extraHeaders?: Record<string, string>,
+  signal?: AbortSignal,
 ) {
   const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (signal?.aborted) cancel();
+  else signal?.addEventListener("abort", cancel, { once: true });
   const timeout = setTimeout(() => controller.abort(), 15_000);
   let response: Response;
   let text: string;
@@ -601,6 +605,7 @@ async function callAppApi(
     );
     text = await response.text();
   } catch (error) {
+    if (signal?.aborted) throw error;
     if (controller.signal.aborted) {
       // A timeout is uncertain delivery, never a definitive mutation refusal.
       throw new DeviceAccessError(
@@ -611,6 +616,7 @@ async function callAppApi(
     throw error;
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener("abort", cancel);
   }
   const pathname = path.split("?")[0];
   let responseLimit = 16_384;
@@ -653,6 +659,7 @@ export async function requestAppApi(
   body?: unknown,
   extraHeaders?: Record<string, string>,
   beforeSend?: () => void,
+  signal?: AbortSignal,
 ) {
   const session = await currentSession();
   if (session.user.id.toLowerCase() !== expectedInstallationId.toLowerCase()) {
@@ -662,7 +669,7 @@ export async function requestAppApi(
     );
   }
   beforeSend?.();
-  return callAppApi(session, path, method, body, extraHeaders);
+  return callAppApi(session, path, method, body, extraHeaders, signal);
 }
 
 async function currentSession() {

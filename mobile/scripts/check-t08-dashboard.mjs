@@ -103,6 +103,7 @@ function harness() {
       a.installationId === b.installationId &&
       a.selectedDeviceId === b.selectedDeviceId &&
       a.revision === b.revision,
+    AbortController,
     AppState: {
       currentState: "active",
       addEventListener: () => ({ remove() {} }),
@@ -250,6 +251,43 @@ assert.equal(home.globals.dataRef.current.graph, null);
 assert.equal(home.globals.dataRef.current.graphError, "graph unavailable");
 stopNewReaders();
 stopNewWindow();
+
+const rangeHome = harness();
+let rangeSignal;
+rangeHome.globals.readDoGraph = (_installation, _device, window, signal) => {
+  if (window === "1h") {
+    rangeSignal = signal;
+    return new Promise((_resolve, reject) =>
+      signal?.addEventListener("abort", () =>
+        reject(new Error("archived range")),
+      ),
+    );
+  }
+  return Promise.resolve({ window });
+};
+let stopRange = mountHome(rangeHome.globals);
+let stopReaders = registerHome(rangeHome.globals);
+const pendingHour = rangeHome.load("graph");
+await flush();
+stopRange();
+stopReaders();
+assert.ok(
+  rangeSignal?.aborted,
+  "replacing a range cancels the retired graph request",
+);
+assert.equal(await pendingHour, "deferred");
+for (const window of ["6h", "24h", "1h"]) {
+  rangeHome.globals.window = window;
+  rangeHome.globals.requestedWindowRef.current = window;
+  rangeHome.globals.readDoGraph = (_installation, _device, requested) =>
+    Promise.resolve({ window: requested });
+  stopRange = mountHome(rangeHome.globals);
+  stopReaders = registerHome(rangeHome.globals);
+  await rangeHome.load("graph");
+  assert.equal(rangeHome.globals.dataRef.current.graph.window, window);
+  stopRange();
+  stopReaders();
+}
 
 const mountSchedules = effect(
   "schedule.tsx",

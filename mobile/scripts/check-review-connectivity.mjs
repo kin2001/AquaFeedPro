@@ -160,11 +160,15 @@ function apiHarness() {
   return {
     time,
     calls,
-    request: (method = "GET") =>
+    request: (method = "GET", signal) =>
       exported.requestAppApi(
         installationId,
         `/devices/${deviceId}/fixture`,
         method,
+        undefined,
+        undefined,
+        undefined,
+        signal,
       ),
     transport: (value) => (transport = value),
     switchInstallation: () => (sessionId = deviceId),
@@ -184,6 +188,22 @@ function waitForAbort(signal) {
     );
   });
 }
+
+test("retiring a graph read cancels the mobile transport before its timeout", async () => {
+  const api = apiHarness();
+  api.transport(({ signal }) => waitForAbort(signal));
+  const range = new AbortController();
+  const retired = assert.rejects(
+    api.request("GET", range.signal),
+    /transport aborted/,
+  );
+  await api.time.advance(0);
+  assert.equal(api.calls.length, 1);
+  range.abort();
+  await retired;
+  assert.equal(api.calls[0].init.signal.aborted, true);
+  assert.equal(api.time.tasks.size, 0);
+});
 
 for (const stage of ["headers", "body"]) {
   test(`app API releases a stalled ${stage} request and can read fresh data afterwards`, async () => {
@@ -497,6 +517,7 @@ test("Home publishes independent reads, recovers a stalled graph, and retires la
   });
   const globals = {
     ...api.time,
+    AbortController,
     performance: { now: api.time.now },
     installationId,
     deviceId,

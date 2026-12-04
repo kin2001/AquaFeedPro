@@ -1165,6 +1165,7 @@ export async function readDoGraph(
   installationId: string,
   deviceId: string,
   window: GraphWindow,
+  signal?: AbortSignal,
 ) {
   const requestId = crypto.randomUUID();
   const value = await requestAppApi(
@@ -1173,6 +1174,8 @@ export async function readDoGraph(
     "GET",
     undefined,
     { ...headers(requestId), "X-Contract-Version": "2.8.0" },
+    undefined,
+    signal,
   );
   const graph = parseMetricDoGraph(value, requestId, deviceId, window);
   if (!graph) throw new Error("The feeder returned an invalid oxygen graph.");
