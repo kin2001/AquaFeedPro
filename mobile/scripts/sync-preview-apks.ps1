@@ -7,8 +7,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = 'kin2001/AquaFeedPro'
-$easVersion = '27.11.0'
-Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 function Invoke-Checked {
     param([string] $Command, [string[]] $Arguments)
@@ -64,7 +62,7 @@ try {
             continue
         }
 
-        $apk = Join-Path $OutputDirectory "AquaFeedPro-PR$($pr.number)-$commit-preview.apk"
+        $apk = Join-Path $OutputDirectory "AquaFeedPro-PR$($pr.number)-$commit-local.apk"
         if (Test-Path -LiteralPath $apk -PathType Leaf) { continue }
         Write-Output "PR #$($pr.number) passed CI for $commit"
         if ($CheckOnly) { continue }
@@ -89,38 +87,12 @@ try {
                 Invoke-Checked 'npm.cmd' @('ci', '--no-audit', '--no-fund', '--cache', (Join-Path $StateDirectory 'npm-cache'))
                 Set-Content -LiteralPath $installedLock -Value $lockHash -Encoding ascii
             }
-            $eas = @('--yes', "eas-cli@$easVersion")
-            $builds = Invoke-Checked 'npx.cmd' ($eas + @(
-                'build:list', '--platform', 'android', '--build-profile', 'preview',
-                '--git-commit-hash', $commit, '--limit', '1', '--json', '--non-interactive'
-            )) | ConvertFrom-Json
-            $build = $builds | Select-Object -First 1
-            if (!$build) {
-                $queued = Invoke-Checked 'npx.cmd' ($eas + @(
-                    'build', '--platform', 'android', '--profile', 'preview',
-                    '--no-wait', '--json', '--non-interactive'
-                )) | ConvertFrom-Json
-                Write-Output "Submitted EAS build $($queued.id)"
-                continue
+            $buildInput = @{
+                Checkout = $checkout
+                StateDirectory = $StateDirectory
+                OutputApk = $apk
             }
-            Write-Output "EAS build $($build.id) is $($build.status)"
-            if ($build.status -ne 'FINISHED') { continue }
-            $artifactUrl = $build.artifacts.applicationArchiveUrl
-            if (!$artifactUrl) { $artifactUrl = $build.artifacts.buildUrl }
-            $url = [uri] $artifactUrl
-            if (!$url -or !$url.IsAbsoluteUri -or $url.Scheme -ne 'https') { throw 'EAS did not return an HTTPS APK URL' }
-            $temporary = "$apk.partial"
-            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $temporary
-            $archive = [IO.Compression.ZipFile]::OpenRead($temporary)
-            try {
-                if (!$archive.GetEntry('AndroidManifest.xml') -or !$archive.GetEntry('classes.dex')) {
-                    throw 'EAS result is not an Android APK'
-                }
-            } finally {
-                $archive.Dispose()
-            }
-            Move-Item -LiteralPath $temporary -Destination $apk
-            Write-Output "Saved $apk"
+            & (Join-Path $PSScriptRoot 'build-local-preview-apk.ps1') @buildInput
         } finally {
             Pop-Location
         }

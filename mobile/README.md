@@ -27,19 +27,19 @@ npm.cmd run typecheck
 
 Use `npm` in place of `npm.cmd` outside Windows. TypeScript loads Expo's `expo/types` declarations directly, so typechecking does not depend on the ignored, generated `expo-env.d.ts` file. CI runs these checks on pull requests and pushes to `main`.
 
-## Android preview delivery for PR #79
+## Local Android preview delivery for PR #79
 
-The `android-preview-ready` job publishes the tested merge commit after the
-mobile, backend, simulator, and contract jobs pass. It runs for PR #79 and
-same-repository PRs targeting `feat/backend-improvement`. The Windows
-delivery script checks open, ready PRs from the repository owner and submits
-the matching commit to the existing signed EAS Android preview profile.
-It downloads finished APKs to the specified output directory.
+Once mobile, backend, simulator, and contract CI pass, the
+`android-preview-ready` job publishes the tested merge commit. The Windows
+task checks open, ready, same-repository PRs from the repository owner and
+builds that exact commit locally. It saves the signed APK to the configured
+output directory. Run `scripts/sync-preview-apks.ps1 -CheckOnly` with the
+task's state and output directories to check eligibility.
 
-Run the script with `-CheckOnly` to check CI eligibility without starting
-an EAS build. Run without that flag to submit eligible builds and download
-completed ones. The Windows scheduled task runs the script every five
-minutes while its user is signed in. It uses that user's existing GitHub CLI
-and Expo CLI login and writes its latest log to `last-run.log` in
-`-StateDirectory`. Each APK filename includes the PR number and tested
-commit.
+The task uses Node, Python, GitHub CLI, and the Android SDK. Its state
+directory contains the reference APK configuration, the matching Metro
+asset hashes, and Android signing credentials protected by Windows for the
+task's account. It reuses the verified native shell when only JavaScript or
+development files change and the packaged assets match. Native or asset
+changes take the Gradle release path. The latest run writes to
+`last-run.log` in the state directory.
