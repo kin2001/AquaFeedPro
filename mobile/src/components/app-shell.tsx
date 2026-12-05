@@ -107,6 +107,14 @@ export function FeederContext({
     latestScope.current = { scope, installationId: access.installationId };
   }, [scope, access.installationId]);
   const device = access.selectedDevice;
+  const deviceName =
+    device?.alias?.trim() || device?.model || "Select a feeder";
+  const online = device?.contactFreshness === "fresh";
+  const contactLabel = online
+    ? "Online"
+    : device?.contactFreshness === "stale"
+      ? "Offline"
+      : "Connection status unavailable";
   const select = async (id: string) => {
     if (selectingRef.current) return;
     selectingRef.current = true;
@@ -135,7 +143,7 @@ export function FeederContext({
           accessibilityRole="button"
           accessibilityLabel={
             device
-              ? `Choose feeder, ${device.alias?.trim() || device.model}`
+              ? `Choose feeder, ${deviceName}, ${contactLabel}`
               : "Choose feeder, none selected"
           }
           onPress={() => {
@@ -151,9 +159,19 @@ export function FeederContext({
           }}
         >
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text accessibilityRole="header" style={styles.feederName}>
-              {device?.alias?.trim() || device?.model || "Select a feeder"}
-            </Text>
+            <View style={styles.feederNameRow}>
+              <Text accessibilityRole="header" style={styles.feederName}>
+                {deviceName}
+              </Text>
+              {device ? (
+                <Lucide
+                  name={online ? "wifi" : "wifi-off"}
+                  size={IconSize.small}
+                  color={Colors.light.textSecondary}
+                  aria-hidden
+                />
+              ) : null}
+            </View>
             <Text style={Typography.metadata}>
               {device
                 ? [
@@ -366,7 +384,13 @@ export function ScreenHeader({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.light.background },
-  feederName: { ...Typography.title, fontSize: 20, letterSpacing: -0.5 },
+  feederNameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  feederName: {
+    ...Typography.title,
+    fontSize: 20,
+    letterSpacing: -0.5,
+    flexShrink: 1,
+  },
   // Pushed screens retain their title and Back controls; tabs put context in content.
   headerBar: {
     minHeight: 64,

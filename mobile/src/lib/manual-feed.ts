@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 
 import { requestAppApi } from "./device-access";
-import type { MonitoringSnapshot } from "./monitoring";
+import type { MetricSnapshot, MonitoringSnapshot } from "./monitoring";
 
 export type ManualTarget = {
   nozzle_number: 1 | 2;
@@ -50,6 +50,9 @@ export type HistoryRecord = Omit<
   reason_code: string | null;
   started_at: string | null;
   completed_at: string | null;
+  occurred_at: string | null;
+  time_basis: "measured" | "captured" | "unknown";
+  received_at: string;
 };
 
 export type HistoryPage = {
@@ -137,15 +140,32 @@ function sameTargets(left: ManualTarget[], right: ManualTarget[]) {
 }
 
 export function manualInventoryIssue(
-  snapshot: MonitoringSnapshot | null,
+  snapshot: MetricSnapshot | MonitoringSnapshot | null,
   targets: ManualTarget[],
 ) {
-  const sample = snapshot?.latest_sample;
+  let remainingG: number | null | undefined;
+  if (snapshot && "resources" in snapshot) {
+    const feed = snapshot.resources.feed;
+    // Match the server's admission window for measured feed stock.
+    if (
+      feed.quality === "valid" &&
+      feed.time_basis === "measured" &&
+      feed.age_seconds !== null &&
+      feed.age_seconds >= 0 &&
+      feed.age_seconds <= 30
+    ) {
+      remainingG = feed.latest?.observation.feed_remaining_g;
+    }
+  } else {
+    const sample = snapshot?.latest_sample;
+    if (sample?.feed_quality === "valid" && sample.feed_freshness === "fresh") {
+      remainingG = sample.feed_remaining_g;
+    }
+  }
   if (
-    !sample ||
-    sample.feed_quality !== "valid" ||
-    sample.feed_freshness !== "fresh" ||
-    typeof sample.feed_remaining_g !== "number"
+    typeof remainingG !== "number" ||
+    !Number.isFinite(remainingG) ||
+    remainingG < 0
   )
     return "A fresh, valid measured feed-stock reading is required before feeding.";
   const hasFixedPortion = targets.some(
@@ -156,9 +176,9 @@ export function manualInventoryIssue(
       total + (target.dose.mode === "grams" ? target.dose.amount_g : 0),
     0,
   );
-  if (requestedG > sample.feed_remaining_g)
+  if (requestedG > remainingG)
     return "The selected doses exceed the feeder's measured remaining stock.";
-  return hasFixedPortion && requestedG >= sample.feed_remaining_g
+  return hasFixedPortion && requestedG >= remainingG
     ? "Measured stock must leave a positive remainder for a supported fixed portion."
     : null;
 }
@@ -383,6 +403,25 @@ function validHistoryRecord(
     validResults(record.targets, record.nozzle_results) &&
     typeof record.safety_lockout === "boolean" &&
     validLockoutResolution(record.lockout_resolution)
+  );
+}
+
+function validHistoryRecord280(
+  value: unknown,
+  deviceId: string,
+): value is HistoryRecord {
+  if (!validHistoryRecord(value, deviceId)) return false;
+  const utc = (item: unknown) =>
+    typeof item === "string" &&
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(item) &&
+    Number.isFinite(Date.parse(item)) &&
+    new Date(item).toISOString().slice(0, 19) === item.slice(0, 19);
+  return (
+    utc(value.received_at) &&
+    (value.time_basis === "unknown"
+      ? value.occurred_at === null
+      : (value.time_basis === "measured" || value.time_basis === "captured") &&
+        utc(value.occurred_at))
   );
 }
 
@@ -800,16 +839,16 @@ export async function readHistoryPage(
     `${apiPath(deviceId)}/history?${query.toString()}`,
     "GET",
     undefined,
-    headers(requestId),
+    { ...headers(requestId), "X-Contract-Version": "2.8.0" },
   );
   if (!value || typeof value !== "object")
     throw new Error("Feeding history returned an invalid response.");
   const page = value as Partial<HistoryPage>;
   if (
-    !uuidPattern.test(page.request_id ?? "") ||
+    page.request_id !== requestId ||
     !Array.isArray(page.records) ||
     page.records.length > 50 ||
-    !page.records.every((record) => validHistoryRecord(record, deviceId)) ||
+    !page.records.every((record) => validHistoryRecord280(record, deviceId)) ||
     !page.totals ||
     ![
       page.totals.total,
@@ -819,8 +858,8 @@ export async function readHistoryPage(
     ].every((count) => Number.isSafeInteger(count) && count! >= 0) ||
     typeof page.from_date !== "string" ||
     typeof page.to_date !== "string" ||
-    typeof page.timezone !== "string" ||
-    typeof page.timezone_known !== "boolean" ||
+    page.timezone !== "Asia/Manila" ||
+    page.timezone_known !== true ||
     !(
       page.next_cursor === null ||
       (typeof page.next_cursor === "string" && page.next_cursor.length > 0)
@@ -842,7 +881,7 @@ export async function readHistoryDetail(
     `${apiPath(deviceId)}/history/${sequenceId}`,
     "GET",
     undefined,
-    headers(requestId),
+    { ...headers(requestId), "X-Contract-Version": "2.8.0" },
   );
   const detail = value as {
     record?: unknown;
@@ -852,9 +891,10 @@ export async function readHistoryDetail(
   if (
     !value ||
     typeof value !== "object" ||
-    !validHistoryRecord(detail?.record, deviceId) ||
-    typeof detail.timezone !== "string" ||
-    typeof detail.timezone_known !== "boolean"
+    !validHistoryRecord280(detail?.record, deviceId) ||
+    detail.record.sequence_id !== sequenceId ||
+    detail.timezone !== "Asia/Manila" ||
+    detail.timezone_known !== true
   ) {
     throw new Error("Feeding details returned an invalid response.");
   }
