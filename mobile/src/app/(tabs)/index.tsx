@@ -407,6 +407,8 @@ export default function HomeScreen() {
           applied?.oxygen_report_interval_seconds ?? null,
         )
       : "unknown";
+  const hasOxygenReportTiming =
+    reporting === "on_schedule" || reporting === "overdue";
   const freshDo = doValue !== null && doFreshness === "fresh";
   const outsideLimits =
     freshDo &&
@@ -778,15 +780,17 @@ export default function HomeScreen() {
         : "No oxygen sample yet"
       : sample.do_quality !== "valid"
         ? sensorText(sample.do_quality)
-        : doFreshness === "fresh"
-          ? "Latest reading · " + agoText(doAge)
-          : (metrics && doResource?.time_basis !== "measured"
-              ? "Last reported "
-              : "Last measured ") +
-            sample.do_mg_l +
-            " mg/L · " +
-            agoText(doAge) +
-            (doFreshness === "stale" ? " (outdated)" : " (freshness unknown)");
+        : doFreshness === "unknown"
+          ? "Reading time unknown"
+          : hasOxygenReportTiming
+            ? "Last measured · " + agoText(doAge)
+            : doFreshness === "fresh"
+              ? "Latest reading · " + agoText(doAge)
+              : "Last measured " +
+                sample.do_mg_l +
+                " mg/L · " +
+                agoText(doAge) +
+                " (outdated)";
   const historyRows = activeData?.history?.records.slice(0, 3) ?? [];
   const inspectPoint = (index: number, announce = true) => {
     setInspection({ scope: scopeKey, open: true });
@@ -963,7 +967,9 @@ export default function HomeScreen() {
               <StatusLabel kind="completed">Within limits</StatusLabel>
             ) : outsideLimits ? (
               <StatusLabel kind="warning">Outside limits</StatusLabel>
-            ) : doValue !== null && doFreshness === "stale" ? (
+            ) : doValue !== null &&
+              doFreshness === "stale" &&
+              !hasOxygenReportTiming ? (
               <StatusLabel kind="outdated">Outdated</StatusLabel>
             ) : null}
           </View>
@@ -1173,12 +1179,6 @@ export default function HomeScreen() {
               <Skeleton height={168} />
             </View>
           )}
-          {graph?.invalid_time_sample_count ? (
-            <Text style={[Typography.metadata, styles.dataQuality]}>
-              Time is invalid or uncertain for {graph.invalid_time_sample_count}{" "}
-              samples.
-            </Text>
-          ) : null}
         </BentoCard>
 
         <Sheet
@@ -1432,7 +1432,6 @@ const styles = StyleSheet.create({
   },
   doStatus: { marginTop: 4 },
   graphNote: { marginTop: 16 },
-  dataQuality: { marginTop: 8 },
   chart: { marginTop: 16, paddingTop: 8 },
   graphRow: { flexDirection: "row", gap: 8 },
   axisLabels: {
