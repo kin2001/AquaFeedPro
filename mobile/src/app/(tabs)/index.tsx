@@ -260,9 +260,6 @@ export default function HomeScreen() {
   } | null>(null);
   const [plotWidth, setPlotWidth] = useState(0);
   const [monotonicNowMs, setMonotonicNowMs] = useState(() => performance.now());
-  const [clockOriginMs] = useState(
-    () => new Date().getTime() - performance.now(),
-  );
   const [data, setData] = useState<HomeData | null>(null);
   const dataRef = useRef<HomeData | null>(null);
   useLayoutEffect(() => {
@@ -331,16 +328,6 @@ export default function HomeScreen() {
   const metricNow = metrics
     ? Date.parse(metrics.server_time) + elapsedSeconds * 1000
     : null;
-  const contactAge = device?.lastAuthenticatedContactAt
-    ? Math.max(
-        0,
-        (clockOriginMs +
-          monotonicNowMs -
-          Date.parse(device.lastAuthenticatedContactAt)) /
-          1000,
-      )
-    : null;
-  const contactFreshness = device?.contactFreshness ?? "unknown";
   const doFreshness = metrics
     ? doResource?.time_basis === "measured" && doResource.age_seconds !== null
       ? doResource.age_seconds + elapsedSeconds < 30
@@ -711,20 +698,7 @@ export default function HomeScreen() {
     );
   }
 
-  const contact = metrics
-    ? { authenticated_at: metrics.contact.last_seen_at }
-    : legacySnapshot?.contact;
-  const offline = contactFreshness === "stale";
-  const contactText =
-    contactFreshness === "fresh"
-      ? "Online"
-      : contactFreshness === "stale"
-        ? "Offline · last contact " + agoText(contactAge)
-        : !contact
-          ? "Contact status unavailable"
-          : contact.authenticated_at === null
-            ? "Contact not recorded"
-            : "Contact time unknown";
+  const offline = device.contactFreshness === "stale";
   const feedSensor =
     legacySnapshot?.profile.capabilities.feed_remaining_monitoring ??
     device.capabilities.feedRemainingMonitoring;
@@ -862,23 +836,7 @@ export default function HomeScreen() {
     <AppPage
       gap={12}
       edges={["top", "left", "right"]}
-      header={
-        <ScreenHeader
-          title="Home"
-          action={bell}
-          status={
-            <View style={styles.contact}>
-              <View style={styles.contactRow}>
-                <DecorativeIcon
-                  name={contactFreshness === "fresh" ? "wifi" : "wifi-off"}
-                  color={Colors.light.textSecondary}
-                />
-                <Text style={Typography.supporting}>{contactText}</Text>
-              </View>
-            </View>
-          }
-        />
-      }
+      header={<ScreenHeader title="Home" action={bell} />}
     >
       {loadError || lastAttempt?.last_attempt_status === "rejected" ? (
         <View style={styles.group}>
@@ -1394,13 +1352,6 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   group: { gap: 12 },
-  contact: { gap: 4 },
-  contactRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 8,
-  },
   recent: { gap: 8 },
   doHeader: {
     flexDirection: "row",
