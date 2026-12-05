@@ -260,9 +260,6 @@ export default function HomeScreen() {
   } | null>(null);
   const [plotWidth, setPlotWidth] = useState(0);
   const [monotonicNowMs, setMonotonicNowMs] = useState(() => performance.now());
-  const [clockOriginMs] = useState(
-    () => new Date().getTime() - performance.now(),
-  );
   const [data, setData] = useState<HomeData | null>(null);
   const dataRef = useRef<HomeData | null>(null);
   useLayoutEffect(() => {
@@ -331,16 +328,6 @@ export default function HomeScreen() {
   const metricNow = metrics
     ? Date.parse(metrics.server_time) + elapsedSeconds * 1000
     : null;
-  const contactAge = device?.lastAuthenticatedContactAt
-    ? Math.max(
-        0,
-        (clockOriginMs +
-          monotonicNowMs -
-          Date.parse(device.lastAuthenticatedContactAt)) /
-          1000,
-      )
-    : null;
-  const contactFreshness = device?.contactFreshness ?? "unknown";
   const doFreshness = metrics
     ? doResource?.time_basis === "measured" && doResource.age_seconds !== null
       ? doResource.age_seconds + elapsedSeconds < 30
@@ -407,6 +394,8 @@ export default function HomeScreen() {
           applied?.oxygen_report_interval_seconds ?? null,
         )
       : "unknown";
+  const hasOxygenReportTiming =
+    reporting === "on_schedule" || reporting === "overdue";
   const freshDo = doValue !== null && doFreshness === "fresh";
   const outsideLimits =
     freshDo &&
@@ -709,20 +698,7 @@ export default function HomeScreen() {
     );
   }
 
-  const contact = metrics
-    ? { authenticated_at: metrics.contact.last_seen_at }
-    : legacySnapshot?.contact;
-  const offline = contactFreshness === "stale";
-  const contactText =
-    contactFreshness === "fresh"
-      ? "Online"
-      : contactFreshness === "stale"
-        ? "Offline · last contact " + agoText(contactAge)
-        : !contact
-          ? "Contact status unavailable"
-          : contact.authenticated_at === null
-            ? "Contact not recorded"
-            : "Contact time unknown";
+  const offline = device.contactFreshness === "stale";
   const feedSensor =
     legacySnapshot?.profile.capabilities.feed_remaining_monitoring ??
     device.capabilities.feedRemainingMonitoring;
@@ -778,15 +754,17 @@ export default function HomeScreen() {
         : "No oxygen sample yet"
       : sample.do_quality !== "valid"
         ? sensorText(sample.do_quality)
-        : doFreshness === "fresh"
-          ? "Latest reading · " + agoText(doAge)
-          : (metrics && doResource?.time_basis !== "measured"
-              ? "Last reported "
-              : "Last measured ") +
-            sample.do_mg_l +
-            " mg/L · " +
-            agoText(doAge) +
-            (doFreshness === "stale" ? " (outdated)" : " (freshness unknown)");
+        : doFreshness === "unknown"
+          ? "Reading time unknown"
+          : hasOxygenReportTiming
+            ? "Last measured · " + agoText(doAge)
+            : doFreshness === "fresh"
+              ? "Latest reading · " + agoText(doAge)
+              : "Last measured " +
+                sample.do_mg_l +
+                " mg/L · " +
+                agoText(doAge) +
+                " (outdated)";
   const historyRows = activeData?.history?.records.slice(0, 3) ?? [];
   const inspectPoint = (index: number, announce = true) => {
     setInspection({ scope: scopeKey, open: true });
@@ -858,23 +836,7 @@ export default function HomeScreen() {
     <AppPage
       gap={12}
       edges={["top", "left", "right"]}
-      header={
-        <ScreenHeader
-          title="Home"
-          action={bell}
-          status={
-            <View style={styles.contact}>
-              <View style={styles.contactRow}>
-                <DecorativeIcon
-                  name={contactFreshness === "fresh" ? "wifi" : "wifi-off"}
-                  color={Colors.light.textSecondary}
-                />
-                <Text style={Typography.supporting}>{contactText}</Text>
-              </View>
-            </View>
-          }
-        />
-      }
+      header={<ScreenHeader title="Home" action={bell} />}
     >
       {loadError || lastAttempt?.last_attempt_status === "rejected" ? (
         <View style={styles.group}>
@@ -963,7 +925,9 @@ export default function HomeScreen() {
               <StatusLabel kind="completed">Within limits</StatusLabel>
             ) : outsideLimits ? (
               <StatusLabel kind="warning">Outside limits</StatusLabel>
-            ) : doValue !== null && doFreshness === "stale" ? (
+            ) : doValue !== null &&
+              doFreshness === "stale" &&
+              !hasOxygenReportTiming ? (
               <StatusLabel kind="outdated">Outdated</StatusLabel>
             ) : null}
           </View>
@@ -1173,12 +1137,6 @@ export default function HomeScreen() {
               <Skeleton height={168} />
             </View>
           )}
-          {graph?.invalid_time_sample_count ? (
-            <Text style={[Typography.metadata, styles.dataQuality]}>
-              Time is invalid or uncertain for {graph.invalid_time_sample_count}{" "}
-              samples.
-            </Text>
-          ) : null}
         </BentoCard>
 
         <Sheet
@@ -1394,13 +1352,6 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   group: { gap: 12 },
-  contact: { gap: 4 },
-  contactRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 8,
-  },
   recent: { gap: 8 },
   doHeader: {
     flexDirection: "row",
@@ -1432,7 +1383,6 @@ const styles = StyleSheet.create({
   },
   doStatus: { marginTop: 4 },
   graphNote: { marginTop: 16 },
-  dataQuality: { marginTop: 8 },
   chart: { marginTop: 16, paddingTop: 8 },
   graphRow: { flexDirection: "row", gap: 8 },
   axisLabels: {
