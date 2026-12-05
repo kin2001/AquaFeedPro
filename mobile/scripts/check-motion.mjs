@@ -823,6 +823,7 @@ const shell = load("../src/components/app-shell.tsx", {
   "@/constants/theme": theme,
   "expo-router": { useIsFocused: () => focused, usePathname: () => shellPath },
   "@/lib/device-access": { useDeviceAccess: () => feederAccess },
+  "@react-native-vector-icons/lucide": { Lucide: "lucide" },
   "@/lib/error-text": { errorText: (reason) => reason.message },
 });
 let resolveSelection;
@@ -834,6 +835,32 @@ feederAccess.selectDevice = () => {
   });
 };
 const contextControl = harness(() => shell.FeederContext({}));
+for (const [contactFreshness, icon, label] of [
+  ["fresh", "wifi", "Online"],
+  ["stale", "wifi-off", "Offline"],
+  ["unknown", "wifi-off", "Connection status unavailable"],
+]) {
+  feederAccess.selectedDevice = {
+    ...feederAccess.selectedDevice,
+    contactFreshness,
+  };
+  const tree = contextControl.render();
+  const button = nodes(tree, motion.MotionPressable)[0];
+  assert.equal(
+    button.props.accessibilityLabel,
+    "Choose feeder, Pond A, " + label,
+  );
+  const nameRow = nodes(button, "view").find(
+    ({ props }) => props.children?.[0]?.props?.children === "Pond A",
+  );
+  const indicator = nameRow.props.children[1];
+  assert.equal(indicator.type, "lucide");
+  assert.equal(indicator.props.name, icon);
+  assert.equal(indicator.props["aria-hidden"], true);
+  assert.ok(
+    !nodes(button, "text").some(({ props }) => props.children === label),
+  );
+}
 let contextTree = contextControl.render();
 nodes(contextTree, motion.MotionPressable)[0].props.onPress();
 contextTree = contextControl.render();
