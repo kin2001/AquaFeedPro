@@ -35,6 +35,8 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentRef,
+  type Ref,
 } from "react";
 import {
   Keyboard,
@@ -132,7 +134,9 @@ export function FloatingDock({
   onWidth,
   allowPress,
   onPressStart,
+  ref,
 }: DockProps & {
+  ref?: Ref<ComponentRef<typeof View>>;
   onHeight: (height: number) => void;
   onWidth?: (width: number) => void;
   allowPress?: () => boolean;
@@ -161,12 +165,19 @@ export function FloatingDock({
       hide.remove();
     };
   }, []);
-  if (keyboard) return null;
   return (
     <View
-      pointerEvents="box-none"
+      ref={ref}
       collapsable={false}
-      style={[styles.position, { bottom: insets.bottom + 12 }]}
+      pointerEvents={keyboard ? "none" : "box-none"}
+      aria-hidden={keyboard}
+      accessibilityElementsHidden={keyboard}
+      importantForAccessibility={keyboard ? "no-hide-descendants" : "auto"}
+      style={[
+        styles.position,
+        { bottom: insets.bottom + 12 },
+        keyboard && styles.dockHidden,
+      ]}
     >
       <View
         style={styles.dock}
@@ -515,6 +526,8 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   position: { position: "absolute", left: 16, right: 16, alignItems: "center" },
+  // Keep the gesture detector's native host mounted across IME changes.
+  dockHidden: { opacity: 0 },
   dock: {
     width: "100%",
     maxWidth: MaxContentWidth,

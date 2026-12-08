@@ -1529,7 +1529,7 @@ export function Sheet({
       }}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior="padding"
         enabled={Platform.OS !== "web"}
         style={[styles.sheetScrim, { paddingTop }]}
       >
