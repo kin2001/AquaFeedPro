@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const base = "1b808cffa7ecf7098f3816df67702dd4e4ef0e1a";
+const base = "a8671cf6db7dfe00625302601bf35e8275e86f10";
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const repo = new URL("../../", import.meta.url);
 function oldFixtureFiles(directory) {
@@ -29,20 +29,22 @@ const frozen = [
 ].sort();
 let bytes = 0;
 const pins = frozen.map((path) => {
-  const value = readFileSync(new URL(path, repo));
+  const value = Buffer.from(
+    readFileSync(new URL(path, repo), "utf8").replaceAll("\r\n", "\n"),
+  );
   bytes += value.length;
   return `${path}\0${value.length}\0${sha(value)}\n`;
 });
 assert.equal(frozen.length, 222);
-assert.equal(bytes, 666936);
+assert.equal(bytes, 663791);
 assert.equal(
   sha(pins.join("")),
-  "330f1555b75dc13bb383b4a3dee5ec6b4e980bb58806d4b0cfbc66b63cb52f98",
+  "570878b833d53037bc80ffeab1ddeb3ddc4355b3531d10e14143f6ade3edda7a",
 );
 if (process.argv.includes("--frozen-details"))
   for (const pin of pins) console.log(pin.trimEnd().replaceAll("\0", " | "));
 console.log(
-  `PASS frozen baseline ${base}: 222 files / 666936 bytes; sorted per-file path+bytes+SHA256 digest 330f1555b75dc13bb383b4a3dee5ec6b4e980bb58806d4b0cfbc66b63cb52f98`,
+  `PASS frozen baseline ${base}: 222 files / 663791 bytes; sorted per-file path+bytes+SHA256 digest 570878b833d53037bc80ffeab1ddeb3ddc4355b3531d10e14143f6ade3edda7a`,
 );
 
 registerHooks({
@@ -1589,16 +1591,16 @@ console.log(pythonResult.trim());
 const nodeValidator = readFileSync(
   new URL("../../contracts/scripts/validate.ts", import.meta.url),
   "utf8",
-);
+).replaceAll("\r\n", "\n");
 assert.equal(
   sha(nodeValidator.split("\n// Separate app hint transport;")[0]),
-  "6e4eca2b6a4e6ac818421807965b3aadc624ef62db5ecbfa38c4257797dac748",
-  "old Node validator bytes/loops remain exactly intact",
+  "d050b3112ce991a959c5322f01e395da24f8b2f36f598de81598b7a5ea96a657",
+  "Login contract Node validator bytes/loops remain exactly intact",
 );
 const pythonValidator = readFileSync(
   new URL("../../contracts/scripts/validate.py", import.meta.url),
   "utf8",
-);
+).replaceAll("\r\n", "\n");
 const withoutSection = pythonValidator
   .replace(
     /def check_app_device_updates\(\) -> None:[\s\S]*?(?=def main\(\) -> int:)/,
@@ -1607,8 +1609,8 @@ const withoutSection = pythonValidator
   .replace("    check_app_device_updates()\n", "");
 assert.equal(
   sha(withoutSection),
-  "ae4ca34015831732f6a4f2c8131b4f34fa3daa117d446f68cc1fc37f4869cb0f",
-  "old Python validator bytes/loops remain exactly intact",
+  "5ef667f383f44c76a0244d3f6e9e0da7769c6d766d9c6f3459f594e52f12cc1d",
+  "Login contract Python validator bytes/loops remain exactly intact",
 );
 console.log(
   "PASS existing validator byte preservation outside separate named hint sections",
