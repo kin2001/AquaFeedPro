@@ -17,16 +17,14 @@ tags:
   - name: Device
 security: []
 paths:
-  /app-api/v2/pair:
+  /app-api/v2/login:
     post:
       tags: [Installation]
-      operationId: pairInstallation
-      summary: Redeem a one-use pairing challenge
+      operationId: loginInstallation
+      summary: Connect an installation using the device name and password
       description: >-
-        Requires an authenticated Supabase anonymous installation session.
-        Pairing does not require an existing membership for this device. The
-        backend consumes the challenge and grants this installation membership
-        atomically. The phone never receives the reusable device credential.
+        Requires an authenticated anonymous installation. A successful login
+        grants access without exposing the machine credential.
       security:
         - InstallationJwt: []
       requestBody:
@@ -34,14 +32,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PairRequest'
+              $ref: '#/components/schemas/LoginRequest'
       responses:
         '201':
-          description: Challenge consumed and this installation granted access.
+          description: Installation granted access.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PairResponse'
+                $ref: '#/components/schemas/LoginResponse'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -869,40 +867,6 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
-  /device-api/v2/pairing-window:
-    post:
-      tags: [Device]
-      operationId: openPairingWindow
-      summary: Create a short-lived one-use pairing challenge
-      description: >-
-        Requires the device's own revocable credential and a locally verified
-        physical pairing action before challenge creation. Trigger, presentation,
-        entropy, expiry and attempt limits remain explicit hardware/security
-        profile values; this route does not invent or accept an app-controlled
-        pairing duration. The response secret is device-only and must not be
-        logged or transmitted with the reusable machine credential.
-      security:
-        - DeviceCredential: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PairingWindowRequest'
-      responses:
-        '201':
-          description: Challenge created for physical presentation and one-time redemption.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PairingWindowResponse'
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-        '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
 components:
   securitySchemes:
@@ -988,10 +952,10 @@ components:
       $ref: './schemas/v2.schema.json#/$defs/ProtocolMajor'
     ErrorEnvelope:
       $ref: './schemas/v2.schema.json#/$defs/ErrorEnvelope'
-    PairRequest:
-      $ref: './schemas/v2.schema.json#/$defs/PairRequest'
-    PairResponse:
-      $ref: './schemas/v2.schema.json#/$defs/PairResponse'
+    LoginRequest:
+      $ref: './schemas/v2.schema.json#/$defs/LoginRequest'
+    LoginResponse:
+      $ref: './schemas/v2.schema.json#/$defs/LoginResponse'
     ManualFeedRequest:
       $ref: './schemas/v2.schema.json#/$defs/ManualFeedRequest'
     CommandAcceptedResponse:
@@ -1028,10 +992,6 @@ components:
       $ref: './schemas/v2.schema.json#/$defs/MonitoringSnapshotResponse'
     DoGraphResponse:
       $ref: './schemas/v2.schema.json#/$defs/DoGraphResponse'
-    PairingWindowRequest:
-      $ref: './schemas/v2.schema.json#/$defs/PairingWindowRequest'
-    PairingWindowResponse:
-      $ref: './schemas/v2.schema.json#/$defs/PairingWindowResponse'
     DeviceWaitRequest:
       $ref: './schemas/v2.schema.json#/$defs/DeviceWaitRequest'
     DeviceWaitResponse:

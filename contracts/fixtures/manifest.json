@@ -527,16 +527,16 @@
     {
       "name": "additive-field-valid",
       "file": "examples/v2/additive-field-valid.json",
-      "schema": "PairingWindowRequest",
+      "schema": "LoginRequest",
       "expect": "valid",
       "reason": "unknown optional additive property is tolerated"
     },
     {
-      "name": "pair-request-valid",
-      "file": "examples/v2/pair-request-valid.json",
-      "schema": "PairRequest",
+      "name": "login-request-valid",
+      "file": "examples/v2/login-request-valid.json",
+      "schema": "LoginRequest",
       "expect": "valid",
-      "reason": "installation redeems one challenge without a machine credential"
+      "reason": "installation signs in without a machine credential"
     },
     {
       "name": "alias-update-valid",
@@ -711,7 +711,7 @@
     {
       "name": "unsupported-major-invalid",
       "file": "examples/v2/unsupported-major-invalid.json",
-      "schema": "PairingWindowRequest",
+      "schema": "LoginRequest",
       "expect": "invalid",
       "reason": "protocol major outside v2 is explicitly rejected",
       "failure": {

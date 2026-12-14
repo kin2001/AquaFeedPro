@@ -6,7 +6,7 @@ Canonical sources: [JSON Schema](../../contracts/schemas/v2.schema.json), [OpenA
 
 ## Request construction
 
-Base: `<owner-approved Supabase project URL>/functions/v1`. Append `/device-api/v2/sync`, `/device-api/v2/wait` or `/device-api/v2/pairing-window`. These are POST routes. Do not append a device UUID to them: identity comes from the bearer credential.
+Base: `<owner-approved Supabase project URL>/functions/v1`. Append `/device-api/v2/sync` or /device-api/v2/wait. These are POST routes. Do not append a device UUID to them: identity comes from the bearer credential.
 
 ```http
 Authorization: Bearer <this feeder's private machine credential>
@@ -32,8 +32,6 @@ All example UUIDs, timestamps, readings, doses and timing values are synthetic d
 | [04-configuration-both.json](examples/04-configuration-both.json) | `ConfigurationSnapshot` | A desired configuration containing one daily Both schedule; requires approved capability. |
 | [05-wait-request.json](examples/05-wait-request.json) | `DeviceWaitRequest` | Initial wake request; token null. |
 | [06-wait-response.json](examples/06-wait-response.json) | `DeviceWaitResponse` | Wake hint only, no command or trusted time. |
-| [07-pairing-window-request.json](examples/07-pairing-window-request.json) | `PairingWindowRequest` | Request after authorized physical pairing action. |
-| [08-pairing-window-response.json](examples/08-pairing-window-response.json) | `PairingWindowResponse` | Secret-bearing response, illustrative placeholder only; never log real content. |
 | [09-manual-both-events.json](examples/09-manual-both-events.json) | `RunEvent[]` | Normal Both lifecycle as an array of six individual RunEvent objects. |
 | [10-unknown-event.json](examples/10-unknown-event.json) | `RunEvent` | Alternative unknown first-step event after an uncertain restart. |
 | [11-maintenance-event.json](examples/11-maintenance-event.json) | `RunEvent` | Alternative manual maintenance resolution; prior outcome stays unknown. |
@@ -345,26 +343,6 @@ Dissolved oxygen is mg/L; thresholds are configuration only, not biological advi
 | `request_id` | Yes | Uuid |  |
 | `work_token` | Yes | string; maxLength=128 | Opaque wake-up watermark only; it contains no work details and is not a clock sample. |
 | `changed` | Yes | boolean | False only when the wait reached its 20 second timeout without a change. |
-
-### PairingWindowRequest
-
-
-
-| Field | Required | Type / constraints | Meaning from schema |
-| --- | --- | --- | --- |
-| `protocol_major` | Yes | ProtocolMajor |  |
-| `request_id` | Yes | Uuid |  |
-
-### PairingWindowResponse
-
-Device-only secret response; never log or send the machine credential to the phone. Physical presentation is hardware-owned.
-
-| Field | Required | Type / constraints | Meaning from schema |
-| --- | --- | --- | --- |
-| `request_id` | Yes | Uuid |  |
-| `challenge_id` | Yes | Uuid |  |
-| `pairing_secret` | Yes | string; minLength=1; maxLength=512 |  |
-| `expires_at` | Yes | UtcDateTime |  |
 
 ### CapabilityProfile
 

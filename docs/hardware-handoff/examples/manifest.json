@@ -28,14 +28,6 @@
       "schema": "DeviceWaitResponse"
     },
     {
-      "file": "07-pairing-window-request.json",
-      "schema": "PairingWindowRequest"
-    },
-    {
-      "file": "08-pairing-window-response.json",
-      "schema": "PairingWindowResponse"
-    },
-    {
       "file": "09-manual-both-events.json",
       "schema": "RunEvent[]"
     },

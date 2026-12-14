@@ -43,7 +43,7 @@ Prepared October 16, 2026. Use with the [hardware developer guide](../HARDWARE-D
 | HW12 | DO Bluetooth model/protocol and instrument identity selection | Bluetooth to Pi confirmed; implementation unknown | Instrumentation/firmware; valid DO |
 | HW13 | DO units/conversion, calibration, acquisition age, reconnect policy | TBD; no BLE UUID/vendor packet guessed | Instrumentation; valid mg/L and freshness |
 | HW14 | Clock source, RTC presence, drift/holdover and uncertainty bound | Unknown | Firmware/electrical; offline schedules |
-| HW15 | Physical pairing trigger and temporary presentation method | Backend challenge exists; physical UI TBD | Owner/developer; secure pairing |
+| HW15 | Phone access | Device name and password | Operator provisions separately from machine credential |
 | HW16 | Fixed-portion inventory policy if that mode is selected | Backend cannot know portion mass | Owner/developer; safe portion admission |
 | HW17 | Per-profile schedule count, grace and scheduled Both enablement | Must validate; simulator count is not a hardware guarantee | Firmware; local schedules |
 | HW18 | Manual unknown inspection/clear procedure and scheduled unknown backend support | Manual wire event exists; scheduled counterpart not supported | Owner/backend/developer; unattended operation |

@@ -7,13 +7,9 @@ import {
   canonicalUuid,
   clearPersistedSelectionSafely,
   contactFreshnessAt,
-  deviceIdentityQrPayload,
   enqueueSelectionWrite,
-  isPairingSecret,
+  validDeviceLogin,
   normalizeUtcTimestamp,
-  pairingFailureNeedsNewWindow,
-  parseDeviceIdentityQrPayload,
-  parsePairingQrPayload,
   sameDeviceRequestScope,
   validatePairingLabels,
 } from "../src/lib/device-access-state.ts";
@@ -28,23 +24,10 @@ import * as deviceAccessState from "../src/lib/device-access-state.ts";
 import * as monitoringTime from "../src/lib/monitoring-time.ts";
 
 const deviceId = "22222222-2222-4222-8222-222222222222";
-const challengeId = "33333333-3333-4333-8333-333333333333";
-const pairing = {
-  protocol_major: 2,
-  device_id: deviceId,
-  challenge_id: challengeId,
-};
-
-assert.deepEqual(
-  parsePairingQrPayload(JSON.stringify({ ...pairing, pairing_secret: "x" })),
-  { ...pairing, pairing_secret: "x" },
-);
-assert.equal(isPairingSecret("x"), true);
-assert.equal(isPairingSecret("x".repeat(512)), true);
-assert.equal(isPairingSecret("x".repeat(513)), false);
-assert.equal(pairingFailureNeedsNewWindow("PAIRING_UNCONFIRMED"), true);
-assert.equal(pairingFailureNeedsNewWindow("PAIRING_INVALID"), true);
-assert.equal(pairingFailureNeedsNewWindow("RATE_LIMITED"), false);
+const otherId = "33333333-3333-4333-8333-333333333333";
+assert.equal(validDeviceLogin("AquaFeed-001", "a".repeat(24)), true);
+assert.equal(validDeviceLogin("AquaFeed-001", ""), false);
+assert.equal(validDeviceLogin("bad name", "a".repeat(24)), false);
 assert.deepEqual(validatePairingLabels("  ", ""), {
   alias: "Enter a name for this device.",
   location: null,
@@ -65,67 +48,6 @@ assert.equal(
   validatePairingLabels("Pond feeder", "🐟".repeat(161)).location,
   "Use 160 characters or fewer.",
 );
-assert.equal(
-  parsePairingQrPayload(JSON.stringify({ ...pairing, pairing_secret: "" })),
-  null,
-);
-assert.equal(
-  parsePairingQrPayload(
-    JSON.stringify({ ...pairing, pairing_secret: "x".repeat(513) }),
-  ),
-  null,
-);
-assert.equal(
-  parsePairingQrPayload(
-    JSON.stringify({ ...pairing, protocol_major: 1, pairing_secret: "x" }),
-  ),
-  null,
-);
-assert.equal(
-  parsePairingQrPayload(
-    JSON.stringify({ ...pairing, pairing_secret: "x", unexpected: true }),
-  ),
-  null,
-);
-assert.equal(parsePairingQrPayload("not-json"), null);
-
-// Public identity QR: names the feeder only, and is never confused with the temporary
-// challenge QR (each parser rejects the other's payload).
-const identityText = deviceIdentityQrPayload(deviceId.toUpperCase());
-assert.equal(
-  identityText,
-  `{"protocol_major":2,"purpose":"device_identity","device_id":"${deviceId}"}`,
-);
-assert.deepEqual(parseDeviceIdentityQrPayload(identityText), {
-  protocol_major: 2,
-  purpose: "device_identity",
-  device_id: deviceId,
-});
-const identity = JSON.parse(identityText);
-for (const bad of [
-  { ...identity, protocol_major: 1 },
-  { ...identity, protocol_major: 3 },
-  { ...identity, purpose: "pairing" },
-  { ...identity, device_id: "not-a-uuid" },
-  { ...identity, pairing_secret: "x" },
-  { ...identity, challenge_id: challengeId },
-  { ...identity, url: "https://example.com" },
-  { protocol_major: 2, device_id: deviceId },
-]) {
-  assert.equal(parseDeviceIdentityQrPayload(JSON.stringify(bad)), null);
-}
-assert.equal(parseDeviceIdentityQrPayload("not-json"), null);
-assert.equal(parseDeviceIdentityQrPayload("[]"), null);
-assert.equal(parseDeviceIdentityQrPayload("https://example.com"), null);
-assert.equal(parsePairingQrPayload(identityText), null);
-assert.equal(
-  parseDeviceIdentityQrPayload(
-    JSON.stringify({ ...pairing, pairing_secret: "x" }),
-  ),
-  null,
-);
-assert.equal(isPairingSecret("😀".repeat(512)), true);
-assert.equal(isPairingSecret("😀".repeat(513)), false);
 assert.equal(canonicalUuid(deviceId.toUpperCase()), deviceId);
 assert.equal(
   normalizeUtcTimestamp("2026-10-03T05:20:11+00:00"),
@@ -153,18 +75,10 @@ for (const [stored, offsetMs, expected] of [
 }
 assert.equal(contactFreshnessAt("unknown", null, contactNow), "unknown");
 
-const escapedAstralSecret = "\\udbff\\udfff".repeat(512);
-const escapedQr = `{"protocol_major":2,"device_id":"${deviceId.toUpperCase()}","challenge_id":"${challengeId.toUpperCase()}","pairing_secret":"${escapedAstralSecret}"}`;
-const decodedQr = parsePairingQrPayload(escapedQr);
-assert.ok(escapedQr.length > 4096 && escapedQr.length <= 8192);
-assert.equal(decodedQr?.pairing_secret, "\u{10ffff}".repeat(512));
-assert.equal(decodedQr?.device_id, deviceId);
-assert.equal(decodedQr?.challenge_id, challengeId);
-
 const scope = {
   installationId: deviceId,
   revision: 4,
-  selectedDeviceId: challengeId,
+  selectedDeviceId: otherId,
 };
 assert.equal(sameDeviceRequestScope(scope, { ...scope }), true);
 assert.equal(sameDeviceRequestScope(scope, { ...scope, revision: 5 }), false);
@@ -173,7 +87,7 @@ assert.equal(
   false,
 );
 assert.equal(
-  sameDeviceRequestScope(scope, { ...scope, installationId: challengeId }),
+  sameDeviceRequestScope(scope, { ...scope, installationId: otherId }),
   false,
 );
 
@@ -213,10 +127,10 @@ await afterFailure.result;
 assert.equal(writeOrder.at(-1), "after:failure");
 
 const selectedKey = `selection.${deviceId}`;
-const selectedStorage = new Map([[selectedKey, challengeId]]);
+const selectedStorage = new Map([[selectedKey, otherId]]);
 let currentSelection = {
   installationId: deviceId,
-  selectedDeviceId: challengeId,
+  selectedDeviceId: otherId,
 };
 let clearIsCurrent = true;
 let clearVisibleCalls = 0;
@@ -242,15 +156,15 @@ await new Promise((resolve) => setImmediate(resolve));
 clearIsCurrent = false;
 finishDelete();
 assert.equal(await staleClear, false);
-assert.equal(selectedStorage.get(selectedKey), challengeId);
-assert.equal(currentSelection.selectedDeviceId, challengeId);
+assert.equal(selectedStorage.get(selectedKey), otherId);
+assert.equal(currentSelection.selectedDeviceId, otherId);
 assert.equal(clearVisibleCalls, 0);
 
 const switchedKey = `selection.${deviceId}`;
 const switchedStorage = new Map();
 let selectionDuringRestore = {
   installationId: deviceId,
-  selectedDeviceId: challengeId,
+  selectedDeviceId: otherId,
 };
 let restoreIsCurrent = true;
 let releaseRestore;
@@ -518,26 +432,29 @@ function providerHarness(
       fetchGate = null;
       await gate;
     }
-    if (path === "/pair") {
-      const device = pairProfile(body.device_id);
-      if (!server.meta.has(body.device_id))
-        server.meta.set(body.device_id, {
+    if (path === "/login") {
+      assert.equal(body.device_name, "AquaFeed-001");
+      assert.equal(body.password, "test-only-password");
+      assert.equal("device_id" in body, false);
+      const device = pairProfile(providerDeviceA);
+      if (!server.meta.has(providerDeviceA))
+        server.meta.set(providerDeviceA, {
           alias: "Original pond name",
           location: "North pond",
           rev: 1,
           conflict: false,
         });
-      server.members.add(`${installationId}|${body.device_id}`);
-      const meta = server.meta.get(body.device_id);
+      server.members.add(`${installationId}|${providerDeviceA}`);
+      const meta = server.meta.get(providerDeviceA);
       return http({
         request_id: body.request_id,
         device,
         access: {
-          device_id: body.device_id,
+          device_id: providerDeviceA,
           granted_at: "2026-10-04T00:00:00Z",
         },
         metadata: {
-          device_id: body.device_id,
+          device_id: providerDeviceA,
           alias: meta.alias,
           location: meta.location,
           metadata_revision: meta.rev,
@@ -939,10 +856,9 @@ await assert.rejects(
 );
 
 const labels = providerHarness(providerInstallationA);
-const paired = await labels.value.pairDevice({
-  device_id: providerDeviceA,
-  challenge_id: challengeId,
-  pairing_secret: "test-only-pairing-secret",
+const paired = await labels.value.connectDevice({
+  device_name: "AquaFeed-001",
+  password: "test-only-password",
 });
 assert.equal(paired.alias, "Original pond name");
 assert.equal(paired.location, "North pond");
@@ -974,7 +890,10 @@ await labels.value.updateDeviceLabels(
 );
 assert.equal(labels.devicesRef.current[0].alias, "Renamed feeder");
 assert.equal(labels.devicesRef.current[0].location, "North pond");
-assert.equal(labels.requests.filter((item) => item.path === "/pair").length, 1);
+assert.equal(
+  labels.requests.filter((item) => item.path === "/login").length,
+  1,
+);
 assert.ok(
   labels.requests
     .filter((item) => item.path.endsWith("/alias"))
@@ -986,12 +905,11 @@ const sharedServer = newServer();
 const phoneA = providerHarness(providerInstallationA, [], sharedServer);
 const phoneB = providerHarness(providerInstallationB, [], sharedServer);
 const sharedPairing = {
-  device_id: providerDeviceA,
-  challenge_id: challengeId,
-  pairing_secret: "test-only-pairing-secret",
+  device_name: "AquaFeed-001",
+  password: "test-only-password",
 };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-const pairedA = await phoneA.value.pairDevice(sharedPairing);
+const pairedA = await phoneA.value.connectDevice(sharedPairing);
 await settle();
 assert.equal(
   await phoneA.value.updateDeviceLabels(
@@ -1003,7 +921,7 @@ assert.equal(
   2,
 );
 await settle();
-const pairedB = await phoneB.value.pairDevice(sharedPairing);
+const pairedB = await phoneB.value.connectDevice(sharedPairing);
 await settle();
 assert.deepEqual(
   [pairedB.alias, pairedB.location, pairedB.metadataRevision],
@@ -1094,11 +1012,10 @@ assert.equal((await outsider.value.refreshDevices()).length, 0);
 
 const grantRace = providerHarness(providerInstallationA);
 const grantGate = deferred();
-grantRace.gateFetch("/pair", grantGate.promise);
-const pendingGrant = grantRace.value.pairDevice({
-  device_id: providerDeviceA,
-  challenge_id: challengeId,
-  pairing_secret: "test-only-pairing-secret",
+grantRace.gateFetch("/login", grantGate.promise);
+const pendingGrant = grantRace.value.connectDevice({
+  device_name: "AquaFeed-001",
+  password: "test-only-password",
 });
 await new Promise((resolve) => setImmediate(resolve));
 grantRace.scopeRef.current = {
@@ -1110,7 +1027,7 @@ grantRace.devicesRef.current = [localRecord(providerDeviceB, "Other pond")];
 grantGate.resolve();
 await assert.rejects(
   pendingGrant,
-  (error) => error.code === "PAIRING_UNCONFIRMED",
+  (error) => error.code === "LOGIN_UNCONFIRMED",
 );
 assert.deepEqual(
   Array.from(grantRace.devicesRef.current, (item) => item.deviceId),

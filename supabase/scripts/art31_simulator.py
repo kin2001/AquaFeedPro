@@ -21,10 +21,11 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
-DEVICE_IDS = {
-    "22222222-2222-4222-8222-222222222222",
-    "33333333-3333-4333-8333-333333333333",
+DEVICE_NAMES = {
+    "AquaFeed-001": "22222222-2222-4222-8222-222222222222",
+    "AquaFeed-002": "33333333-3333-4333-8333-333333333333",
 }
+DEVICE_IDS = set(DEVICE_NAMES.values())
 DEVELOPMENT_HOST = "giilhohmrytpgyeyysir.supabase.co"
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", re.I)
 FIXED_PORTION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -2884,7 +2885,9 @@ def main():
     parser.add_argument("--once", action="store_true", help="perform one device sync cycle")
     parser.add_argument("--metric-telemetry", action="store_true", help="opt-in synthetic metric sync; server profile must already declare independent_telemetry_v1 (never enrolls hardware)")
     parser.add_argument("--backfill-hours", type=int, default=0, help="send synthetic telemetry history for the last N hours (1-24) before the normal loop")
-    parser.add_argument("--device-id", default=os.environ.get("AQUAFEED_DEVICE_ID", "22222222-2222-4222-8222-222222222222"))
+    device = parser.add_mutually_exclusive_group()
+    device.add_argument("--device-name", choices=DEVICE_NAMES)
+    device.add_argument("--device-id", default=os.environ.get("AQUAFEED_DEVICE_ID", DEVICE_NAMES["AquaFeed-001"]))
     parser.add_argument("--credential-file", type=Path)
     parser.add_argument("--db", type=Path)
     parser.add_argument("--capabilities-revision", type=int, default=5)
@@ -2919,7 +2922,7 @@ def main():
         return
 
     root = Path(__file__).resolve().parents[2]
-    device_id = args.device_id.lower()
+    device_id = DEVICE_NAMES[args.device_name] if args.device_name else args.device_id.lower()
     db_path = args.db or Path(os.environ.get("AQUAFEED_SIMULATOR_DB", str(Path.home() / ".aquafeedpro" / "art31-simulator.sqlite3")))
     if args.refill_inventory_g is not None:
         engine = Simulator(db_path, device_id, args.capabilities_revision, args.settle_ms)

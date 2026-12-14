@@ -415,8 +415,8 @@ export default function HistoryScreen() {
         <EmptyState
           icon="history"
           title="Select a feeder"
-          description="Pair then select a feeder to view history."
-          action="Pair feeder"
+          description="Connect a feeder to view history."
+          action="Connect feeder"
           href="/devices/add"
         />
       ) : activeError && !activePage ? (

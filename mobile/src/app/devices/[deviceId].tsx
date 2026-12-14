@@ -31,7 +31,7 @@ type RemovalIntent = {
 };
 
 const removalDescription =
-  "This removes pairing from this app. It does not delete schedules, history, or settings stored on the feeder; schedules already on the controller may continue. You can pair it again by opening a new pairing window.";
+  "This disconnects the feeder from this app. It does not delete schedules, history, or settings stored on the feeder; schedules already on the controller may continue. Sign in with the device name and password to reconnect.";
 
 function contactDescription(freshness: string) {
   switch (freshness) {
@@ -490,12 +490,12 @@ export default function DeviceDetailsScreen() {
       <MotionSection style={styles.section}>
         <SectionHeader title="Name and location" />
         <Text style={Typography.supporting}>
-          Shared across paired phones. These labels do not change feeder
-          settings.
+          Shared across connected phones. Changing the display name keeps your
+          sign-in name the same.
         </Text>
         <View style={styles.fields}>
           <TextField
-            label="Device name"
+            label="Display name"
             value={alias}
             onChangeText={(value) => {
               setAlias(Array.from(value).slice(0, 100).join(""));

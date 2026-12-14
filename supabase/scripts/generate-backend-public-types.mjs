@@ -23,7 +23,7 @@ export function generationTarget(env, platform = process.platform) {
 }
 
 const METRIC_TABLES = ["device_metric_observations", "device_metric_current", "device_resource_versions"];
-const PRIVATE_RECORDS = new Set(["device_credentials", "installation_push_tokens", "alert_push_deliveries", "pairing_challenges", "security_audit_events", "device_alert_state", "installation_alert_event_state", "installation_alert_bulk_state", "api_rate_windows", "alert_push_sender_state"]);
+const PRIVATE_RECORDS = new Set(["device_credentials", "installation_push_tokens", "alert_push_deliveries", "device_logins", "security_audit_events", "device_alert_state", "installation_alert_event_state", "installation_alert_bulk_state", "api_rate_windows", "alert_push_sender_state"]);
 
 // Inspect only the pinned generator's literal Database shape, not arbitrary TypeScript.
 function typeTokens(source) {

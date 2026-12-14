@@ -1724,8 +1724,7 @@
         "CONFIG_PENDING",
         "METADATA_CONFLICT",
         "CLOCK_UNTRUSTED",
-        "PAIRING_EXPIRED",
-        "PAIRING_INVALID",
+        "LOGIN_INVALID",
         "ACCESS_REVOKED",
         "COMMAND_EXPIRED",
         "IDEMPOTENCY_CONFLICT",
@@ -1978,37 +1977,17 @@
       "additionalProperties": false,
       "description": "Shared feeder name and location, identical for every authorized installation."
     },
-    "PairRequest": {
+    "LoginRequest": {
       "type": "object",
-      "required": [
-        "protocol_major",
-        "request_id",
-        "device_id",
-        "challenge_id",
-        "pairing_secret"
-      ],
+      "required": ["protocol_major", "request_id", "device_name", "password"],
       "properties": {
-        "protocol_major": {
-          "$ref": "#/$defs/ProtocolMajor"
-        },
-        "request_id": {
-          "$ref": "#/$defs/Uuid"
-        },
-        "device_id": {
-          "$ref": "#/$defs/Uuid"
-        },
-        "challenge_id": {
-          "$ref": "#/$defs/Uuid"
-        },
-        "pairing_secret": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512,
-          "writeOnly": true
-        }
+        "protocol_major": { "$ref": "#/$defs/ProtocolMajor" },
+        "request_id": { "$ref": "#/$defs/Uuid" },
+        "device_name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$" },
+        "password": { "type": "string", "pattern": "^[A-Za-z0-9_-]{16,64}$", "writeOnly": true }
       }
     },
-    "PairResponse": {
+    "LoginResponse": {
       "type": "object",
       "required": [
         "request_id",
@@ -2030,47 +2009,6 @@
           "$ref": "#/$defs/DeviceMetadata"
         }
       }
-    },
-    "PairingWindowRequest": {
-      "type": "object",
-      "required": [
-        "protocol_major",
-        "request_id"
-      ],
-      "properties": {
-        "protocol_major": {
-          "$ref": "#/$defs/ProtocolMajor"
-        },
-        "request_id": {
-          "$ref": "#/$defs/Uuid"
-        }
-      }
-    },
-    "PairingWindowResponse": {
-      "type": "object",
-      "required": [
-        "request_id",
-        "challenge_id",
-        "pairing_secret",
-        "expires_at"
-      ],
-      "properties": {
-        "request_id": {
-          "$ref": "#/$defs/Uuid"
-        },
-        "challenge_id": {
-          "$ref": "#/$defs/Uuid"
-        },
-        "pairing_secret": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "expires_at": {
-          "$ref": "#/$defs/UtcDateTime"
-        }
-      },
-      "description": "Device-only secret response; never log or send the machine credential to the phone. Physical presentation is hardware-owned."
     },
     "DeviceWaitRequest": {
       "type": "object",

@@ -27,7 +27,7 @@ When this packet says **implemented**, it means present in the reviewed source. 
 ```mermaid
 flowchart LR
     Phone[Android app] -->|Installation session| Auth[Supabase Auth]
-    Phone -->|Pair, feed, configuration| AppAPI[app-api]
+    Phone -->|Sign in, feed, configuration| AppAPI[app-api]
     AppAPI --> DB[(Supabase PostgreSQL)]
     DB -->|Realtime hint, then authorized read| Phone
     Pi[Raspberry Pi controller] -->|Outbound HTTPS sync and wait| DeviceAPI[device-api]
@@ -56,7 +56,6 @@ The Pi speaks **three endpoints** under `<SUPABASE_URL>/functions/v1`:
 | --- | --- | --- |
 | `POST /device-api/v2/sync` | Upload readings/events/config status; receive desired configuration and at most one manual command | Treat download or HTTP 200 as physical completion |
 | `POST /device-api/v2/wait` | Hold up to 20 seconds for a work-change hint | Start a motor or set the clock from a wake response |
-| `POST /device-api/v2/pairing-window` | Open a temporary pairing challenge after a locally authorized physical action | Return the reusable machine credential to the phone |
 
 There is no Pi-to-database write path in this design. Do not make the Pi write `device_telemetry`, `feed_steps`, reservations or memberships directly. Do not use Realtime as the feeder's command queue.
 
@@ -64,7 +63,7 @@ There is no Pi-to-database write path in this design. Do not make the Pi write `
 
 | User action or screen | Backend responsibility | Pi responsibility | What the user should see |
 | --- | --- | --- | --- |
-| Add feeder | Redeem one-use challenge; create membership | Present a fresh challenge after local authorization | Paired device, or an explicit pairing failure |
+| Add feeder | Verify login and grant membership | No action | Connected feeder or login error |
 | Home monitoring | Store trusted current telemetry; compute freshness | Send actual readings and quality | DO in mg/L, one shared feed stock, unavailable/stale states when appropriate |
 | Feed Nozzle 1 or Nozzle 2 | Admit command using profile, stock, access and reservation | Deduplicate, persist, execute selected nozzle once | Queued → accepted → running → actual final result |
 | Feed Both | Authorize separate doses in order 1 then 2 | Hold one device lock through both legs and weighing | Independent nozzle results; partial or unknown when applicable |
@@ -156,7 +155,6 @@ Complete this checklist together before the real agent's first connection. This 
 | Public API configuration | Project URL and publishable key | Owner |
 | Approved capability profile | Exact profile/revision matching the actual mechanism; no simulator limits copied | Joint approval from measured evidence |
 | Local profile copy | Same approved bounds available to firmware before it admits work | Hardware developer |
-| Pairing presentation | Agreed physical trigger and temporary display/maintenance method | Joint decision; hardware implementation |
 | Operating timezone | Typically `Asia/Manila` for this installation; confirm and save through configuration | Owner |
 | Recovery authority | Who may inspect and clear unknown operation state or recover a lost phone | Owner and hardware developer |
 
@@ -168,28 +166,9 @@ The required profile fields are listed in the protocol reference. In particular,
 
 The simulator now uses capability revision 5, 20,000 g capacity, synthetic 5–20,000 g dose bounds, 15,000 ms actuation bounds and 1,000 ms clock/settling bounds. **None is a physical recommendation.** Hopper capacity and permitted dose are separate values; a 20 kg container does not prove one 20 kg feed is safe or achievable within the watchdog limit.
 
-## 6. Pairing, printed QR and access recovery
+## 6. Device sign-in and access recovery
 
-A permanent printed QR contains only identity:
-
-```json
-{"protocol_major":2,"purpose":"device_identity","device_id":"11111111-1111-4111-8111-111111111111"}
-```
-
-That UUID is an example, not an allocated real feeder. Scanning this public label identifies/selects the device; it does not grant access. The current app distinguishes the public QR from a temporary pairing QR. Do not print a pairing secret or machine credential on a permanent sticker.
-
-The temporary pairing process is:
-
-1. A person at the device performs the agreed physical/authorized maintenance action.
-2. The Pi calls `POST /device-api/v2/pairing-window` with its machine bearer credential and a new request UUID.
-3. The server returns `request_id`, `challenge_id`, `pairing_secret`, and `expires_at`.
-4. The Pi presents a temporary QR or the exact fields needed by the app's manual pairing screen. The app's QR parser expects exactly `protocol_major`, `device_id`, `challenge_id`, `pairing_secret`; do not insert `purpose` or `expires_at` into this QR.
-5. The phone redeems it with its own installation JWT through `/app-api/v2/pair`.
-6. The backend atomically grants membership and consumes the challenge. A later installation needs a new authorized pairing window.
-
-Current backend values: a secret from 32 random bytes, a five-minute challenge, up to five failed challenge attempts, and a pairing-window rate limit of five per 300-second window per device. The app pairing endpoint is separately limited to ten per 600-second window per installation. Creating a new window does not itself revoke every earlier unexpired challenge in the reviewed implementation; minimize concurrent presentation and do not describe a refresh as revocation. Read `expires_at`; do not create your own longer validity period. A repeated pairing-window request ID is rejected, because the backend cannot return the original plaintext secret. A lost response requires a deliberate fresh window/request, not automatic recreation of pairing windows in the normal sync loop.
-
-The API cannot observe a button press. Firmware must enforce the physical action before calling this route. The device-only response is intentionally secret-bearing: do not put it in diagnostic logs or reports. Display the temporary challenge only through the approved local method and remove it on expiry.
+The operator provisions a unique login name and generated password separately from the machine credential. The phone sends them to POST /app-api/v2/login under its anonymous installation session. Each phone receives an independent membership. The controller needs no login interface, QR code or temporary pairing action. See [device sign-in](DEVICE-LOGIN.md) for setup and rotation.
 
 Reinstalling the app creates a new installation identity. Pairing a new phone does not automatically revoke a lost phone. The owner must revoke the lost membership, or all relevant memberships if it cannot be identified, using a reviewed operator recovery procedure. Credential rotation is separate from membership revocation. Removing a feeder in the app does not erase local schedules; pause schedules and verify application if stopping future scheduled feeding is intended.
 
@@ -206,7 +185,7 @@ Use the existing durable runtime behavior as a reference and keep the physical a
 | Local scheduler | Execute only the applied snapshot using trusted time; stable occurrence keys and no replay |
 | Sync worker | One outstanding sync; validate response; acknowledge exact IDs; stage configuration and commands |
 | Wait worker | Separate connection; wake sync only; timer fallback if unavailable |
-| Maintenance | Physical pairing, diagnostics, inspection/lockout resolution, controlled calibration and provisioning |
+| Maintenance | diagnostics, inspection/lockout resolution, controlled calibration and provisioning |
 
 The network worker must not block hardware stopping or time-critical scheduling. The simulator's execution callback and sleeps are synchronous and its measurements are synthesized; do not copy that execution model directly into the hardware control loop.
 
@@ -367,7 +346,7 @@ Recommended deployment layout, to finalize with the developer:
 
 Use a supervised service with safe startup, single-instance ownership, orderly stop and bounded restart behavior. An automatic process restart must run recovery, not reissue the previous feed. Keep local schedule/safety processing alive without network access. Grant only the device permissions the actual GPIO/Bluetooth implementation needs; do not run everything as root by default. There is no ready-to-install physical-agent entrypoint or service unit in the reviewed repository, so the developer must deliver these with the firmware.
 
-Diagnostics should answer: which feeder/profile/firmware is running; whether time is trusted; last successful sync and last new sensor acquisition; current applied/desired configuration; active sequence/nozzle; stock quality; watchdog state; pending event/sample counts; and why feeding is disabled. Keep machine credentials, pairing secrets, phone sessions and Supabase server keys out of logs and screenshots.
+Diagnostics should answer: which feeder/profile/firmware is running; whether time is trusted; last successful sync and last new sensor acquisition; current applied/desired configuration; active sequence/nozzle; stock quality; watchdog state; pending event/sample counts; and why feeding is disabled. Keep machine credentials, login passwords, phone sessions and Supabase server keys out of logs and screenshots.
 
 Upgrade procedure: stop admission, finish or safely stop any active work, preserve journal/calibration/credentials, install the reviewed release, verify storage compatibility, restart through recovery, confirm telemetry and configuration, then re-enable only approved controls. A rollback must retain the newer journal safely; if the old firmware cannot read it, stay disabled rather than discarding data.
 
@@ -376,7 +355,7 @@ Upgrade procedure: stop admission, finish or safely stop any active work, preser
 | Stage | Developer deliverable | Exit evidence |
 | --- | --- | --- |
 | A. Inspect and agree | Actual wiring/component list, Bluetooth discovery notes, owner-provided connection/profile record | Decisions sheet filled for connectivity; no guessed secrets/limits |
-| B. Connect without movement | Physical agent authenticates; telemetry and quality handling; protected pairing presentation | Owner sees real-device identity and honest readings on Android; outputs remain disabled |
+| B. Connect without movement | Physical agent authenticates; telemetry and quality handling; phone sign-in | Owner sees real-device identity and honest readings on Android; outputs remain disabled |
 | C. Durable controller with fake actuator | Journal, deduplication, scheduler, outbox, restart recovery and profile validation | Offline test matrix passes without GPIO |
 | D. Instrument and calibrate | Scale/DO validation, motor/stop/feedback characterization, independent cutoff | Recorded bench evidence and approved physical profile |
 | E. Single-nozzle bench | Selected nozzle feeds once through the app; catch weight and reported outcome compared | Each nozzle passes approved accuracy/stop criteria separately |
@@ -394,4 +373,4 @@ Deliver the exact firmware commit/release and dependency lock; a reproducible in
 
 The owner needs a demonstration on the physical Android app showing pairing, real telemetry, each single nozzle, Both, schedule application, a schedule with the phone closed/internet disconnected, reconnect history, and controlled failure/unknown states. Keep measured timing and weighed results separate from simulator results. Use the acceptance document to record observed passes, failures and unrun cases.
 
-The questions that remain are engineering inputs, not reasons to rebuild the app: actual pin map; Bluetooth instrument protocol; clock/RTC; calibration and dose limits; swing/blower timing and feedback; independent cutoff; physical pairing presentation; the real provisioning record; and scheduled-unknown recovery. Record each in [DECISIONS.md](hardware-handoff/DECISIONS.md) with an owner and evidence.
+The questions that remain are engineering inputs, not reasons to rebuild the app: actual pin map; Bluetooth instrument protocol; clock/RTC; calibration and dose limits; swing/blower timing and feedback; independent cutoff; the real provisioning record; and scheduled-unknown recovery. Record each in [DECISIONS.md](hardware-handoff/DECISIONS.md) with an owner and evidence.

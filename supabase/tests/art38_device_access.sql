@@ -10,10 +10,10 @@ begin
     or has_function_privilege('authenticated','public.art38_take_rate_limit(text,text)','EXECUTE')
     or has_function_privilege('anon','public.art38_authenticate_device(text)','EXECUTE')
     or has_function_privilege('authenticated','public.art38_authenticate_device(text)','EXECUTE')
-    or has_function_privilege('anon','public.art38_create_pairing_challenge(uuid,uuid,uuid,text,text)','EXECUTE')
-    or has_function_privilege('authenticated','public.art38_create_pairing_challenge(uuid,uuid,uuid,text,text)','EXECUTE')
-    or has_function_privilege('anon','public.art38_redeem_pairing_challenge(uuid,uuid,uuid,text)','EXECUTE')
-    or has_function_privilege('authenticated','public.art38_redeem_pairing_challenge(uuid,uuid,uuid,text)','EXECUTE')
+    or has_function_privilege('anon','public.set_device_login(uuid,text,text,boolean)','EXECUTE')
+    or has_function_privilege('authenticated','public.set_device_login(uuid,text,text,boolean)','EXECUTE')
+    or has_function_privilege('anon','public.device_login(text,uuid,text)','EXECUTE')
+    or has_function_privilege('authenticated','public.device_login(text,uuid,text)','EXECUTE')
     or has_function_privilege('anon','public.art102_update_device_metadata(uuid,uuid,text,text,bigint)','EXECUTE')
     or has_function_privilege('authenticated','public.art102_update_device_metadata(uuid,uuid,text,text,bigint)','EXECUTE')
     or has_function_privilege('anon','public.art38_revoke_device_access(uuid,uuid)','EXECUTE')
@@ -22,8 +22,8 @@ begin
     or has_function_privilege('authenticated','public.art38_provision_simulated_device(uuid,text,boolean)','EXECUTE') then
     raise exception 'a client role can execute a D2 service-only RPC';
   end if;
-  if not has_function_privilege('service_role','public.art38_create_pairing_challenge(uuid,uuid,uuid,text,text)','EXECUTE')
-    or not has_function_privilege('service_role','public.art38_redeem_pairing_challenge(uuid,uuid,uuid,text)','EXECUTE')
+  if not has_function_privilege('service_role','public.set_device_login(uuid,text,text,boolean)','EXECUTE')
+    or not has_function_privilege('service_role','public.device_login(text,uuid,text)','EXECUTE')
     or not has_function_privilege('service_role','public.art38_provision_simulated_device(uuid,text,boolean)','EXECUTE') then
     raise exception 'service role lost required pairing RPC execution';
   end if;
@@ -37,7 +37,7 @@ declare
   v_installation constant uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   v_credential constant text := repeat('a', 64);
   v_rotated_credential constant text := repeat('b', 64);
-  v_pairing_verifier constant text := repeat('c', 64);
+  v_login_verifier constant text := repeat('c', 64);
   attempt integer;
 begin
   v := public.art38_provision_simulated_device(v_device, v_credential);
@@ -55,44 +55,17 @@ begin
     raise exception 'ordinary provisioning retry rotated the existing simulator credential';
   end if;
 
-  v := public.art38_create_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000001',
-    '50000000-0000-4000-8000-000000000001', 'malformed', v_credential);
-  if v->>'status' <> 'invalid' then raise exception 'malformed challenge verifier was accepted'; end if;
-  v := public.art38_redeem_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000001', v_installation, 'malformed');
-  if v->>'status' <> 'invalid' then raise exception 'malformed pairing verifier was accepted'; end if;
-
-  v := public.art38_create_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000001',
-    '50000000-0000-4000-8000-000000000001', v_pairing_verifier, v_credential);
-  if v->>'status' <> 'created' then raise exception 'first pairing-window request did not create a challenge'; end if;
-  v := public.art38_create_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000002',
-    '50000000-0000-4000-8000-000000000001', repeat('d', 64), v_credential);
-  if v->>'status' <> 'request_reused' then raise exception 'duplicate request ID did not return a defined conflict'; end if;
-
-  -- Rotate while a challenge is live. The stale machine credential must not
-  -- create a challenge after rotation; rotation consumes all prior windows.
-  v := public.art38_provision_simulated_device(v_device, v_rotated_credential, true);
-  if v->>'status' <> 'provisioned'
-    or not exists (select 1 from private.pairing_challenges
-      where challenge_id='40000000-0000-4000-8000-000000000001' and consumed_at is not null) then
-    raise exception 'credential rotation failed to consume a live challenge';
-  end if;
-  v := public.art38_create_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000003',
-    '50000000-0000-4000-8000-000000000003', v_pairing_verifier, v_credential);
-  if v->>'status' <> 'not_active' then raise exception 'stale machine credential created a challenge'; end if;
-
-  v := public.art38_create_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000009',
-    '50000000-0000-4000-8000-000000000009', v_pairing_verifier, v_rotated_credential);
-  if v->>'status' <> 'created' then raise exception 'active credential challenge was not created'; end if;
+  for attempt in 1..11 loop
+    if public.art38_take_rate_limit('pair', 'login-test') <> (attempt <= 10) then
+      raise exception 'login rate limit changed';
+    end if;
+  end loop;
+  v := public.art38_provision_simulated_device(v_device,v_rotated_credential,true);
+  if v->>'status' <> 'provisioned' then raise exception 'machine rotation failed'; end if;
+  perform public.set_device_login(v_device,'AquaFeed-001',v_login_verifier,false);
   update private.device_credentials set revoked_at=now() where device_id=v_device;
-  v := public.art38_redeem_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000009', v_installation, v_pairing_verifier);
-  if v->>'status' <> 'not_active' then raise exception 'inactive credential redeemed a challenge'; end if;
+  if public.device_login('AquaFeed-001',v_installation,v_login_verifier)->>'status' <> 'invalid'
+    then raise exception 'inactive device accepted login'; end if;
   v := public.art38_provision_simulated_device(v_device, v_rotated_credential);
   if v->>'status' <> 'credential_conflict' or not exists (
       select 1 from private.device_credentials
@@ -102,46 +75,23 @@ begin
   end if;
   v := public.art38_provision_simulated_device(v_device, v_rotated_credential, true);
   if v->>'status' <> 'provisioned' then raise exception 'explicit simulator credential reactivation failed'; end if;
-
-  v := public.art38_create_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000004',
-    '50000000-0000-4000-8000-000000000004', repeat('e', 64), v_rotated_credential);
-  if v->>'status' <> 'created' then raise exception 'attempt-limit challenge creation failed'; end if;
-  for attempt in 1..5 loop
-    v := public.art38_redeem_pairing_challenge(v_device,
-      '40000000-0000-4000-8000-000000000004', v_installation, repeat('f', 64));
-    if attempt < 5 and v->>'status' <> 'invalid' then raise exception 'pairing challenge attempt bound changed'; end if;
-    if attempt = 5 and v->>'status' <> 'attempts_exceeded' then raise exception 'fifth invalid attempt did not consume challenge'; end if;
-  end loop;
-  if not exists (select 1 from private.pairing_challenges
-    where challenge_id='40000000-0000-4000-8000-000000000004' and attempt_count=5 and consumed_at is not null) then
-    raise exception 'invalid attempts were not counted and bounded';
+  if not public.set_device_login(v_device,'AquaFeed-001',repeat('f',64),false)
+     or public.set_device_login(v_device,'AquaFeed-001',v_login_verifier,false)
+     or not public.set_device_login(v_device,'AquaFeed-001',v_login_verifier,true) then
+    raise exception 'initialization or explicit password rotation failed';
   end if;
-
-  v := public.art38_create_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000005',
-    '50000000-0000-4000-8000-000000000005', repeat('1', 64), v_rotated_credential);
-  update private.pairing_challenges set expires_at=now()-interval '1 second'
-    where challenge_id='40000000-0000-4000-8000-000000000005';
-  v := public.art38_redeem_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000005', v_installation, repeat('1', 64));
-  if v->>'status' <> 'expired' or not exists (select 1 from private.pairing_challenges
-    where challenge_id='40000000-0000-4000-8000-000000000005' and consumed_at is not null) then
-    raise exception 'expired challenge was not consumed';
+  if public.device_login('AquaFeed-001',v_installation,repeat('f',64))->>'status' <> 'invalid'
+    or public.device_login('Unknown',v_installation,v_login_verifier)->>'status' <> 'invalid'
+    or exists (select from public.device_access where device_id=v_device) then
+    raise exception 'invalid credentials granted access';
   end if;
-
-  v := public.art38_create_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000006',
-    '50000000-0000-4000-8000-000000000006', v_pairing_verifier, v_rotated_credential);
-  v := public.art38_redeem_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000006', v_installation, v_pairing_verifier);
+  v := public.device_login('AQUAFEED-001',v_installation,v_login_verifier);
   if v->>'status' <> 'paired' or v#>>'{device,protocol_major}' <> '2'
     or v#>>'{access,device_id}' <> v_device::text then
     raise exception 'valid protocol 2 pairing did not return a verified descriptor and membership';
   end if;
-  v := public.art38_redeem_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000006', v_installation, v_pairing_verifier);
-  if v->>'status' <> 'consumed' then raise exception 'pairing challenge was reusable'; end if;
+  v := public.device_login('AquaFeed-001',v_installation,v_login_verifier);
+  if v->>'status' <> 'paired' then raise exception 'retry failed'; end if;
 
   v := public.art102_update_device_metadata(v_device, v_installation, 'Pond North', 'North shed', 1);
   if v->>'status' <> 'updated' or (v->>'metadata_revision')::bigint <> 2 then
@@ -158,10 +108,6 @@ begin
   if v->>'status' <> 'updated' or v->>'alias' <> 'Pond North' or v->>'location' <> 'West shed' then
     raise exception 'whole-record replace did not store both fields';
   end if;
-  v := public.art38_create_pairing_challenge(v_device,
-    '40000000-0000-4000-8000-000000000010',
-    '50000000-0000-4000-8000-000000000010', repeat('a', 64), v_rotated_credential);
-  if v->>'status' <> 'created' then raise exception 'preservation challenge creation failed'; end if;
   v := public.art38_provision_simulated_device(v_device, repeat('8', 64));
   if v->>'status' <> 'credential_conflict'
     or not exists (select 1 from private.device_credentials
@@ -170,9 +116,8 @@ begin
       where device_id=v_device and installation_id=v_installation and status='active')
     or not exists (select 1 from public.devices
       where device_id=v_device and alias='Pond North' and location='West shed' and metadata_revision=3)
-    or not exists (select 1 from private.pairing_challenges
-      where challenge_id='40000000-0000-4000-8000-000000000010' and consumed_at is null) then
-    raise exception 'ordinary retry changed live credentials, memberships, labels, or challenges';
+    or not public.set_device_login(v_device,'AquaFeed-001',v_login_verifier,false) then
+    raise exception 'ordinary retry changed credentials, memberships or labels';
   end if;
   v := public.art38_provision_simulated_device(v_device, v_rotated_credential);
   if v->>'status' <> 'already_provisioned' or not exists (
@@ -193,12 +138,10 @@ begin
 
   -- A separate installation gets a separate simulator and membership.
   v := public.art38_provision_simulated_device('33333333-3333-4333-8333-333333333333', repeat('2', 64));
-  v := public.art38_create_pairing_challenge('33333333-3333-4333-8333-333333333333',
-    '40000000-0000-4000-8000-000000000007', '50000000-0000-4000-8000-000000000007',
-    repeat('3', 64), repeat('2', 64));
-  v := public.art38_redeem_pairing_challenge('33333333-3333-4333-8333-333333333333',
-    '40000000-0000-4000-8000-000000000007',
-    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', repeat('3', 64));
+  if public.set_device_login('33333333-3333-4333-8333-333333333333','AQUAFEED-001',repeat('3',64),false)
+    then raise exception 'duplicate name accepted'; end if;
+  perform public.set_device_login('33333333-3333-4333-8333-333333333333','AquaFeed-002',repeat('3',64),false);
+  v := public.device_login('AquaFeed-002','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',repeat('3',64));
   if v->>'status' <> 'paired' then raise exception 'second simulator membership did not pair'; end if;
 
   insert into public.device_telemetry
@@ -242,20 +185,7 @@ do $$
 declare
   v jsonb;
 begin
-  -- Reactivation consumed challenge 009; a different phone needs a fresh identity.
-  if not exists(select 1 from private.pairing_challenges
-      where challenge_id='40000000-0000-4000-8000-000000000009' and consumed_at is not null) then
-    raise exception 'credential reactivation must retain the consumed challenge';
-  end if;
-  -- A second phone pairs to the same feeder; losing the first phone must not remove it.
-  v := public.art38_create_pairing_challenge('22222222-2222-4222-8222-222222222222',
-    '40000000-0000-4000-8000-000000000011', '50000000-0000-4000-8000-000000000011',
-    repeat('5', 64), repeat('b', 64));
-  if v->>'status' is distinct from 'created' then
-    raise exception 'second-phone challenge was not freshly created';
-  end if;
-  v := public.art38_redeem_pairing_challenge('22222222-2222-4222-8222-222222222222',
-    '40000000-0000-4000-8000-000000000011', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', repeat('5', 64));
+  v := public.device_login('AquaFeed-001','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',repeat('c',64));
   if v->>'status' <> 'paired' then raise exception 'second phone did not pair to the same feeder'; end if;
   v := public.art38_revoke_device_access('22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   if v->>'status' <> 'revoked' or v->>'revoked_at' is null then
@@ -276,11 +206,7 @@ begin
     raise exception 'revoking one phone removed another phone from the same feeder';
   end if;
 
-  v := public.art38_create_pairing_challenge('22222222-2222-4222-8222-222222222222',
-    '40000000-0000-4000-8000-000000000008', '50000000-0000-4000-8000-000000000008',
-    repeat('4', 64), repeat('b', 64));
-  v := public.art38_redeem_pairing_challenge('22222222-2222-4222-8222-222222222222',
-    '40000000-0000-4000-8000-000000000008', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', repeat('4', 64));
+  v := public.device_login('aquafeed-001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',repeat('c',64));
   if v->>'status' <> 'paired' or not exists (select 1 from public.devices
     where device_id='22222222-2222-4222-8222-222222222222' and alias='Pond North' and location='West shed') then
     raise exception 'safe re-pair did not reactivate membership and preserve local labels';

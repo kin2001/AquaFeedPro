@@ -4,6 +4,8 @@ AquaFeed Pro is an Expo and React Native fish-feeding application. This director
 
 The app uses Expo SDK 57, TypeScript, React Native `StyleSheet` with shared design tokens, and Lucide icons from `@react-native-vector-icons/lucide`. See [`docs/toolchain.md`](docs/toolchain.md) for the recorded package baseline and environment status.
 
+See [Device sign-in and simulator setup](docs/DEVICE-LOGIN.md) to connect AquaFeed-001 and AquaFeed-002.
+
 ## Requirements
 
 - Node.js 24 and npm, for the app and contract validators.
