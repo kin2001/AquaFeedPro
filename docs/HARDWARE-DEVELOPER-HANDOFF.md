@@ -1,6 +1,8 @@
 # AquaFeedPro: hardware developer handoff
 
-Prepared **October 16, 2026 (Asia/Manila)**. Source baseline: `main`, commit **2d208eca9ad68485f0295eda33b8a5c5adfbeed2**. Wire contract **2.7.0**, `protocol_major: 2`.
+Updated **December 15, 2026 (Asia/Manila)** for [PR #97](https://github.com/kin2001/AquaFeedPro/pull/97), implementation 56d5b42. The device uses protocol major 2. See the [deployment record](hardware-handoff/SOURCE-SCAN.md) and [Supabase tables](hardware-handoff/SUPABASE-TABLES.md).
+
+**The phone signs in with a device name and password.** The Raspberry Pi keeps its own machine credential. No pairing button, camera, QR label or code display is needed. The [sign-in procedure](#6-device-sign-in-and-access-recovery) covers setup and recovery.
 
 ## Start here
 
@@ -8,7 +10,7 @@ Your job is to build the Raspberry Pi controller that connects the physical feed
 
 The owner confirmed the components in the supplied Revision B drawing: Raspberry Pi, two dispensing motors with separate DRV8871 drivers, a third DRV8871 for nozzle swing, a relay-controlled blower, and one HX711/load cell under the shared hopper. **DO comes from a Bluetooth sensor connected to the Pi.** Its model, Bluetooth protocol and calibration procedure are not yet known. Actual wiring may differ from the drawing: verify and record the installed pin map before using GPIO.
 
-The owner and hardware developer will handle device setup together. Supabase already exists. Developer access is primarily for inspecting and troubleshooting that project; this handoff does not require recreating Supabase. The current hosted migrations/functions and a real-device record were not inspected during this handoff. The repository's provisioning tool is explicitly simulator-only, so confirm a real feeder has its own approved profile and credential before connecting it.
+The owner and hardware developer will handle device setup together. Use the existing Supabase project for inspection and troubleshooting. The December 14 checks confirmed the login migration, deployed function versions and the 2222 simulator profile. The physical device record and its credential still need owner verification. The repository provisioning tool supports simulated devices.
 
 **The existing Python simulator is a behavior reference, not production firmware.** It generates readings, simulates successful motion, permits only two fixture device IDs, and uses simulator limits. Connecting a GPIO function to its `on_actuation` callback does not make it a safe hardware controller.
 
@@ -63,7 +65,7 @@ There is no Pi-to-database write path in this design. Do not make the Pi write `
 
 | User action or screen | Backend responsibility | Pi responsibility | What the user should see |
 | --- | --- | --- | --- |
-| Add feeder | Verify login and grant membership | No action | Connected feeder or login error |
+| Add feeder | Validate phone login and grant installation access | No action | Dashboard for the authorized feeder or a login error |
 | Home monitoring | Store trusted current telemetry; compute freshness | Send actual readings and quality | DO in mg/L, one shared feed stock, unavailable/stale states when appropriate |
 | Feed Nozzle 1 or Nozzle 2 | Admit command using profile, stock, access and reservation | Deduplicate, persist, execute selected nozzle once | Queued → accepted → running → actual final result |
 | Feed Both | Authorize separate doses in order 1 then 2 | Hold one device lock through both legs and weighing | Independent nozzle results; partial or unknown when applicable |
@@ -72,7 +74,7 @@ There is no Pi-to-database write path in this design. Do not make the Pi write `
 | Settings/limits | Version the configuration | Report application; keep old snapshot after rejection | Desired and applied state remain distinguishable |
 | History | Reconcile durable events | Report truthful per-nozzle outcomes and measurements | Requested and measured amounts remain separate |
 | Alerts/push | Generate shared alert facts and deliver phone push | Supply valid readings and final run events | Alert history and optional Android notification |
-| Rename/location | Store shared metadata for all paired installations | No actuator action | Same feeder name/location on every authorized installation |
+| Rename/location | Store shared metadata for all authorized installations | No actuator action | Same feeder name/location on every authorized installation |
 | Remove from app | Revoke that installation's membership | Continue already-applied schedules | Removal does not turn off the feeder |
 
 An app notification is not a control or safety channel. The Pi does not send Expo/Firebase notifications itself. Low DO is currently monitoring/alert information; there is no approved biological feeding interlock to invent.
@@ -139,7 +141,7 @@ Map the result to the existing telemetry contract:
 
 Never send zero to represent Bluetooth loss. Never replace a missing reading with a constant “normal” value. Repeatedly transmitting an old cached value with a new `measured_at` would falsely make it fresh; do not do it.
 
-The current wire sample has one `measured_at` for the combined sensor sample, not separate timestamps for DO and the load cell. Keep individual acquisition ages locally; include DO as valid in a new combined sample only when its freshness meets the agreed acquisition policy. Otherwise send DO unavailable while still reporting valid stock. If accurate independent sensor timestamps are required, coordinate a contract change instead of adding unrecognized fields.
+For a verified `independent_telemetry_v1` profile, send each new DO or stock acquisition as its own metric observation with its original measurement and capture timestamps. Use a null live slot when there is no new observation for that metric, or send an unavailable/error observation when a new acquisition reports that condition. Reuse the observation's identity and contents on retry. In legacy combined mode both metrics share one `measured_at`; apply the acquisition-age policy to DO before including it. See the [metric sync field guide](hardware-handoff/PROTOCOL-REFERENCE.md#independent-telemetry-and-reporting-280).
 
 `calibration_revision` in the current telemetry validation is coupled to feed/load-cell validity. It is not a separate DO calibration report. Retain the DO calibration certificate, method and revision locally in commissioning evidence. Report DO quality honestly. A Bluetooth outage alone does not make the whole feeder offline and does not automatically prohibit feeding unless the owner later approves such an interlock.
 
@@ -149,7 +151,7 @@ Complete this checklist together before the real agent's first connection. This 
 
 | Item | What to obtain | Who owns it |
 | --- | --- | --- |
-| Deployment baseline | Approved Supabase project URL; deployed `device-api` and `app-api` revision; migrations compatible with 2.7.0 | Owner/backend maintainer |
+| Deployment baseline | Approved Supabase project URL; deployed `device-api` and `app-api` revision; migrations compatible with 2.8.0 and the approved feeder profile | Owner/backend maintainer |
 | Physical identity | A new UUID for this physical feeder; model/unit record; `is_simulated=false` | Owner with hardware developer |
 | Machine credential | Independently generated revocable secret for that UUID; server stores its verifier | Owner/backend maintainer; securely installed on Pi |
 | Public API configuration | Project URL and publishable key | Owner |
@@ -164,13 +166,28 @@ The device sync request advertises `capabilities_revision`, not the whole capabi
 
 The required profile fields are listed in the protocol reference. In particular, decide each nozzle's enabled state, dose modes, calibrated minimum/maximum/step or fixed-portion IDs, measured-dispense support, maximum actuation time and cooldown; the shared hopper capacity; maximum settling time; clock uncertainty; scheduling support/count/grace; and whether scheduled Both is proven. Null means unknown, not zero. Keep unproven controls disabled.
 
-The simulator now uses capability revision 5, 20,000 g capacity, synthetic 5–20,000 g dose bounds, 15,000 ms actuation bounds and 1,000 ms clock/settling bounds. **None is a physical recommendation.** Hopper capacity and permitted dose are separate values; a 20 kg container does not prove one 20 kg feed is safe or achievable within the watchdog limit.
+The development simulator 2222 was verified at capability revision 6 with independent telemetry enabled. The synthetic reference profile uses 20,000 g capacity, synthetic 5–20,000 g dose bounds, 15,000 ms actuation bounds and 1,000 ms clock/settling bounds. **None is a physical recommendation.** Hopper capacity and permitted dose are separate values; a 20 kg container does not prove one 20 kg feed is safe or achievable within the watchdog limit.
 
 ## 6. Device sign-in and access recovery
 
-The operator provisions a unique login name and generated password separately from the machine credential. The phone sends them to POST /app-api/v2/login under its anonymous installation session. Each phone receives an independent membership. The controller needs no login interface, QR code or temporary pairing action. See [device sign-in](DEVICE-LOGIN.md) for setup and rotation.
+| Who | What they use | What they do |
+| --- | --- | --- |
+| Owner or trusted operator | Device UUID, approved profile and secure provisioning tools | Assign a unique sign-in name and a generated password. Share them privately with authorized phone users. |
+| Phone user | Device name and password | In **Settings → Feeders → Add**, enter both fields and tap **Connect device**. Repeat on each additional phone. |
+| Raspberry Pi developer | Project URL, publishable key and the feeder’s private machine credential | Authenticate sync and wait requests. Keep the phone password and server keys off the Pi. |
 
-Reinstalling the app creates a new installation identity. Pairing a new phone does not automatically revoke a lost phone. The owner must revoke the lost membership, or all relevant memberships if it cannot be identified, using a reviewed operator recovery procedure. Credential rotation is separate from membership revocation. Removing a feeder in the app does not erase local schedules; pause schedules and verify application if stopping future scheduled feeding is intended.
+### Commission a physical feeder
+
+1. Confirm the real feeder has its own UUID, approved capabilities and active machine credential. Reserve AquaFeed-001 and AquaFeed-002 for the simulators. The simulator setup script only targets those two records.
+2. The operator follows [physical device provisioning](DEVICE-LOGIN.md#physical-device-provisioning) and confirms the login belongs to the intended UUID. Record the name and credential delivery reference under [HW15](hardware-handoff/DECISIONS.md). Keep the password out of the record.
+3. Keep outputs disabled. Verify phone sign-in and controller contact separately. A successful sign-in establishes access even if the Pi is offline. Confirm recent authenticated contact and fresh sensor timestamps before marking the controller online.
+4. Check the expected feeder and the shared display name. Editing that label or location leaves the login name unchanged. The phone retains its installation session. A reinstall or a new phone requires signing in again.
+
+### Recover access
+
+For a lost phone, rotate the sign-in password and revoke that installation’s membership. Rotation alone leaves current sessions authorized. Revocation alone lets anyone with the current password reconnect. Changing the phone password does not rotate the Pi credential. Disconnecting a phone does not stop schedules already applied on the Pi.
+
+Use [checks C08–C13](hardware-handoff/ACCEPTANCE.md) for the commissioning record. Keep passwords, access tokens, verifiers and machine credentials out of logs, screenshots and support tickets.
 
 ## 7. Firmware structure to implement
 
@@ -224,9 +241,9 @@ Continue timed sync regardless of whether wait works. Honor `next_sync_after_ms`
 
 Before accepting any returned work, validate the full response shape, `protocol_major`, request ID, command identity, device UUID, profile revision, dose bounds, state, clock and deadline. Unknown/malformed work must not energize outputs. A server response cannot override local lockout, stop evidence or inventory checks.
 
-The current sync implementation writes telemetry, configuration reports, scheduled events and manual events through separate RPC calls. Some earlier writes may persist when a later call fails. On timeout or any failed exchange, retain pending records and retry their **same immutable identities and content**. Only remove records from the outbox after their explicit acknowledgment in a validated successful response. Acknowledgment means stored evidence, not new permission to feed.
+The device route uses one `backend_sync_device` database transaction for telemetry, contact, configuration reports, run events, command handling and resource revisions. If a stage fails, its database work rolls back together. A timeout or lost response can still happen after commit. Keep pending records and retry the **same immutable identities and content**. Remove records only after exact, validated ACKs. Execute a delivered command once using its durable identity.
 
-A batch contains at most 100 events and 100 telemetry samples total. A live sample leaves room for 99 backlog samples; with `latest_sample: null`, 100 historical samples are allowed. The entire JSON request must fit 262,144 bytes. Batch by both byte size and record count. Keep events ordered within each sequence, and never send duplicate sample identities in the same request.
+A batch contains at most 100 events and 100 telemetry records, with separate limits for the two. In legacy mode the combined live sample consumes one telemetry slot. In metric mode each non-null live metric consumes one slot; with two live metrics, at most 98 backlog observations fit. The whole JSON body must fit 262,144 bytes. Keep events ordered within each sequence and deduplicate observation identities before building a request.
 
 ## 9. Manual feeding, step by step
 
@@ -275,7 +292,7 @@ Contract 2.5+ allows the already-authorized nozzle 2 to run after a **known fail
 
 ## 10. Applied configuration and offline schedules
 
-The backend returns a full `desired_configuration`, or `null`. It contains revision, based-on revision, timezone, monitoring limits, low-feed threshold and schedules. Each current schedule uses ordered `targets`; the old scalar `nozzle_number`/`dose` schedule format is obsolete. `protocol_major:2` alone is not enough to establish schedule parser compatibility: this packet targets contract 2.7.0.
+The backend returns a full `desired_configuration`, or `null`. It contains revision, based-on revision, timezone, monitoring limits, low-feed threshold and schedules. Each current schedule uses ordered `targets`; the old scalar `nozzle_number`/`dose` schedule format is obsolete. `protocol_major:2` alone is not enough to establish schedule parser compatibility: this packet targets contract 2.8.0. An independent-telemetry snapshot includes nullable `oxygen_report_interval_seconds`. Persist the full snapshot before echoing the applied revision and exact interval (including null) in an applied report. A timeout leaves the request pending. Keep the previous applied configuration active until the new snapshot is safely applied.
 
 Validate the whole snapshot before changing anything. Validate UUIDs, exact accepted fields, revision chain, timezone, `HH:MM` local time, weekday integers 1–7 (Monday=1), unique days/schedule IDs, supported dose/profile bounds, schedule count, and overlapping use of one nozzle. Both needs `scheduled_both=true`. Do not partially apply a snapshot by silently dropping an unsupported target or schedule.
 
@@ -289,7 +306,7 @@ On a manual/scheduled collision, reject/skip explicitly. Do not add a general qu
 
 ## 11. Time and uncertainty
 
-Use UTC timestamps ending in `Z` for event/sample times and IANA timezone names for recurring local schedules. `time_quality` is one of `synced`, `rtc`, `uncertain`, `invalid`. Invalid time requires a null timestamp and null clock uncertainty. Other time qualities require an actual UTC timestamp and nonnegative uncertainty; “uncertain” is not equivalent to trusted.
+Use UTC timestamps ending in `Z` for event and sample times, and IANA timezone names for recurring local schedules. `time_quality` is one of `synced`, `rtc`, `uncertain`, `invalid`. For the sync `clock` object and timed run events use the protocol's timestamp/uncertainty rules. Independent metric observations carry nullable measurement and capture timestamps with their own time quality. The server keeps canonical observation time unknown when neither original time qualifies.
 
 The Pi's actual RTC/holdover arrangement is not yet confirmed. Do not advertise `rtc` just because the simulator does. Establish the real time source, synchronization, drift bound, behavior without internet and power-loss recovery. Suspend deadline-sensitive starts and schedules if uncertainty exceeds the approved profile. Measure durations, runtime limits and cooldowns with a monotonic clock so wall-clock corrections cannot extend actuation.
 
@@ -369,8 +386,8 @@ Do not enable all features at once to get an “online” screen. A real device 
 
 ## 16. What to give back to the owner
 
-Deliver the exact firmware commit/release and dependency lock; a reproducible installation/service guide; the as-built wiring/pin map and module identities; approved profile and calibration records; the Bluetooth integration notes and disconnect behavior; safe-stop/watchdog evidence; test results with device/boot/sequence IDs; and the operator procedures for refill, calibration, pairing, credential rotation and unknown-run recovery.
+Deliver the exact firmware commit/release and dependency lock; a reproducible installation/service guide; the as-built wiring/pin map and module identities; approved profile and calibration records; the Bluetooth integration notes and disconnect behavior; safe-stop/watchdog evidence; test results with device/boot/sequence IDs; and the operator procedures for refill, calibration, phone sign-in, credential rotation and unknown-run recovery.
 
-The owner needs a demonstration on the physical Android app showing pairing, real telemetry, each single nozzle, Both, schedule application, a schedule with the phone closed/internet disconnected, reconnect history, and controlled failure/unknown states. Keep measured timing and weighed results separate from simulator results. Use the acceptance document to record observed passes, failures and unrun cases.
+The owner needs a demonstration on the physical Android app showing sign-in, real telemetry, each single nozzle, Both, schedule application, a schedule with the phone closed/internet disconnected, reconnect history, and controlled failure/unknown states. Keep measured timing and weighed results separate from simulator results. Use the acceptance document to record observed passes, failures and unrun cases.
 
 The questions that remain are engineering inputs, not reasons to rebuild the app: actual pin map; Bluetooth instrument protocol; clock/RTC; calibration and dose limits; swing/blower timing and feedback; independent cutoff; the real provisioning record; and scheduled-unknown recovery. Record each in [DECISIONS.md](hardware-handoff/DECISIONS.md) with an owner and evidence.
