@@ -16,14 +16,13 @@ import {
   clearPersistedSelectionSafely,
   contactFreshnessAt,
   CONTACT_FRESH_MS,
-  isPairingSecret,
+  validDeviceLogin,
   isUuid,
   enqueueSelectionWrite,
   normalizeUtcTimestamp,
   protocolStringLength,
   sameDeviceRequestScope,
   type DeviceRequestScope,
-  type PairingQrPayload,
 } from "./device-access-state";
 import type {
   DeviceUpdateReadContext,
@@ -84,10 +83,7 @@ export type DeviceRecord = {
 
 type AccessPhase = "loading" | "ready" | "error";
 
-type PairingDetails = Pick<
-  PairingQrPayload,
-  "device_id" | "challenge_id" | "pairing_secret"
->;
+type DeviceLoginDetails = { device_name: string; password: string };
 
 type DeviceAccessContextValue = {
   phase: AccessPhase;
@@ -118,7 +114,7 @@ type DeviceAccessContextValue = {
     context: DeviceUpdateReadContext,
   ) => Promise<void | "deferred">;
   selectDevice: (deviceId: string | null) => Promise<void>;
-  pairDevice: (pairing: PairingDetails) => Promise<DeviceRecord>;
+  connectDevice: (login: DeviceLoginDetails) => Promise<DeviceRecord>;
   updateDeviceLabels: (
     deviceId: string,
     alias: string | null,
@@ -524,10 +520,7 @@ function apiError(status: number, value: unknown) {
   const code =
     typeof record?.code === "string" ? record.code : `HTTP_${status}`;
   const messages: Record<string, string> = {
-    PAIRING_EXPIRED:
-      "This pairing challenge expired. Open a new pairing window on the device.",
-    PAIRING_INVALID:
-      "This pairing code is incorrect or was already used. Open a new pairing window on the device.",
+    LOGIN_INVALID: "Check your device name and password.",
     RATE_LIMITED: "Too many requests. Wait briefly, then try again.",
     ACCESS_REVOKED: "This installation no longer has access to that device.",
     ACCESS_DENIED:
@@ -679,7 +672,7 @@ async function currentSession() {
   if (error || !data.session) {
     throw new DeviceAccessError(
       "SESSION_UNAVAILABLE",
-      "The installation session expired. Restart the app to pair this installation again.",
+      "The installation session expired. Restart the app to sign in again.",
     );
   }
   let session = data.session;
@@ -692,7 +685,7 @@ async function currentSession() {
     if (refreshed.error || !refreshed.data.session) {
       throw new DeviceAccessError(
         "SESSION_UNAVAILABLE",
-        "The installation session expired. Restart the app to pair this installation again.",
+        "The installation session expired. Restart the app to sign in again.",
       );
     }
     session = refreshed.data.session;
@@ -1514,18 +1507,12 @@ export function DeviceAccessProvider({ children }: { children: ReactNode }) {
     [contact, deactivateInstallation],
   );
 
-  const pairDevice = useCallback(
-    async (pairing: PairingDetails) => {
-      const deviceId = canonicalUuid(pairing.device_id);
-      const challengeId = canonicalUuid(pairing.challenge_id);
-      if (
-        !deviceId ||
-        !challengeId ||
-        !isPairingSecret(pairing.pairing_secret)
-      ) {
+  const connectDevice = useCallback(
+    async (login: DeviceLoginDetails) => {
+      if (!validDeviceLogin(login.device_name, login.password)) {
         throw new DeviceAccessError(
           "INVALID_REQUEST",
-          "Enter valid pairing details.",
+          "Enter a valid device name and password.",
         );
       }
       const scope = stateRef.current;
@@ -1535,40 +1522,32 @@ export function DeviceAccessProvider({ children }: { children: ReactNode }) {
           "SESSION_UNAVAILABLE",
           "The installation session is unavailable.",
         );
-      if (devicesRef.current.some((device) => device.deviceId === deviceId)) {
-        throw new DeviceAccessError(
-          "ALREADY_PAIRED",
-          "This installation already has access to that device.",
-        );
-      }
       const session = await currentSession();
       if (!sameDeviceRequestScope(scope, stateRef.current)) {
         throw new DeviceAccessError(
           "SESSION_CHANGED",
-          "The installation changed. Start pairing again.",
+          "The installation changed. Sign in again.",
         );
       }
       if (session.user.id !== userId)
         throw new DeviceAccessError(
           "SESSION_CHANGED",
-          "The installation changed. Start pairing again.",
+          "The installation changed. Sign in again.",
         );
       const id = requestId();
       let value: unknown;
       try {
-        value = await callAppApi(session, "/pair", "POST", {
+        value = await callAppApi(session, "/login", "POST", {
           protocol_major: 2,
           request_id: id,
-          device_id: deviceId,
-          challenge_id: challengeId,
-          pairing_secret: pairing.pairing_secret,
+          device_name: login.device_name.trim(),
+          password: login.password,
         });
       } catch (error) {
         if (
           error instanceof DeviceAccessError &&
           [
-            "PAIRING_EXPIRED",
-            "PAIRING_INVALID",
+            "LOGIN_INVALID",
             "RATE_LIMITED",
             "ACCESS_REVOKED",
             "ACCESS_DENIED",
@@ -1583,18 +1562,24 @@ export function DeviceAccessProvider({ children }: { children: ReactNode }) {
           throw error;
         }
         throw new DeviceAccessError(
-          "PAIRING_UNCONFIRMED",
-          "Pairing could not be confirmed. Check Device before reusing this code; if the feeder is not listed, open a new pairing window.",
+          "LOGIN_UNCONFIRMED",
+          "Check Settings for the connected feeder before signing in again.",
         );
       }
       if (stateRef.current.installationId !== userId) {
         throw new DeviceAccessError(
-          "PAIRING_UNCONFIRMED",
-          "The installation changed while pairing. Check Device before reusing this code.",
+          "LOGIN_UNCONFIRMED",
+          "Check Settings for the connected feeder before signing in again.",
         );
       }
       const response = safeRecord(value);
       const pairedDevice = safeRecord(response?.device);
+      const deviceId = canonicalUuid(pairedDevice?.device_id);
+      if (!deviceId)
+        throw new DeviceAccessError(
+          "INVALID_RESPONSE",
+          "Missing device identity.",
+        );
       const access = safeRecord(response?.access);
       const metadata = safeRecord(response?.metadata);
       if (
@@ -1608,8 +1593,8 @@ export function DeviceAccessProvider({ children }: { children: ReactNode }) {
         canonicalUuid(metadata.device_id) !== deviceId
       ) {
         throw new DeviceAccessError(
-          "PAIRING_UNCONFIRMED",
-          "Pairing could not be confirmed. Check Device before reusing this code; if the feeder is not listed, open a new pairing window.",
+          "LOGIN_UNCONFIRMED",
+          "Check Settings for the connected feeder before signing in again.",
         );
       }
       let pairedRecord: DeviceRecord;
@@ -1620,14 +1605,14 @@ export function DeviceAccessProvider({ children }: { children: ReactNode }) {
         );
       } catch {
         throw new DeviceAccessError(
-          "PAIRING_UNCONFIRMED",
-          "Pairing was accepted, but the device profile could not be checked. Check Device before reusing this code.",
+          "LOGIN_UNCONFIRMED",
+          "Check Settings for the connected feeder before signing in again.",
         );
       }
       if (stateRef.current.installationId !== userId) {
         throw new DeviceAccessError(
-          "PAIRING_UNCONFIRMED",
-          "The installation changed while pairing. Check Device before reusing this code.",
+          "LOGIN_UNCONFIRMED",
+          "Check Settings for the connected feeder before signing in again.",
         );
       }
       const nextDevices = [
@@ -1943,7 +1928,7 @@ export function DeviceAccessProvider({ children }: { children: ReactNode }) {
       if (event === "SIGNED_OUT" || !session) {
         bootstrapGenerationRef.current += 1;
         deactivateInstallation(
-          "The installation session ended. Restart the app to pair this installation again.",
+          "The installation session ended. Restart the app to sign in again.",
         );
         return;
       }
@@ -2054,7 +2039,7 @@ export function DeviceAccessProvider({ children }: { children: ReactNode }) {
       readSelectedContact,
       readSelectedProfile,
       selectDevice,
-      pairDevice,
+      connectDevice,
       updateDeviceLabels,
       revokeDevice,
       getDeviceContactFreshness,
@@ -2076,7 +2061,7 @@ export function DeviceAccessProvider({ children }: { children: ReactNode }) {
       readSelectedContact,
       readSelectedProfile,
       selectDevice,
-      pairDevice,
+      connectDevice,
       updateDeviceLabels,
       revokeDevice,
       getDeviceContactFreshness,

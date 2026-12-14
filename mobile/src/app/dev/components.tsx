@@ -108,7 +108,7 @@ function ComponentPreviewScreen() {
           Open long form
         </Button>
         <Button variant="secondary" onPress={() => router.push("/devices/add")}>
-          Visit pairing and return
+          Visit sign-in and return
         </Button>
         <Text style={Typography.supporting}>
           Return with Back: presses, switch, form values, and scroll stay in

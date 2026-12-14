@@ -1,6 +1,6 @@
 # Device commissioning and open decisions
 
-Prepared October 16, 2026. Use with the [hardware developer guide](../HARDWARE-DEVELOPER-HANDOFF.md). This is a fill-in record, not an approved physical profile. **Do not put secrets in this file.** Record the secure delivery location/reference only.
+Updated December 15, 2026 for PR #97. Use with the [hardware developer guide](../HARDWARE-DEVELOPER-HANDOFF.md). This is a fill-in record, not an approved physical profile. **Do not put secrets in this file.** Record the secure delivery location/reference only.
 
 ## Confirmed by the owner for this handoff
 
@@ -16,10 +16,11 @@ Prepared October 16, 2026. Use with the [hardware developer guide](../HARDWARE-D
 | Owner / hardware developer / backend contact | TBD | Names and responsibility |
 | Supabase environment/project URL | Owner supplies | Correct project confirmed on app and Pi |
 | Deployed app-api/device-api revision | To verify | Deployment receipt and read-only inspection |
-| Applied migration baseline | To verify | Includes current 2.7.0 dependent migrations, or reviewed compatible baseline |
+| Applied migration baseline | To verify | Check against the observed development 2.8.0 baseline and record the actual commissioning target. See [source scan](SOURCE-SCAN.md). |
 | Physical device UUID / serial / model | To allocate or verify | Dedicated physical record, not simulator UUID |
 | Credential installation/rotation reference | Secure reference only | Pi authenticates; verifier belongs to same UUID; no secret in document |
-| Approved profile revision / local hash | TBD | Server and local copy match |
+| Approved profile revision / local hash | TBD | Server and local copy match. Record whether the owner approves independent metric telemetry for the real feeder. |
+| Oxygen reporting interval | TBD | Record desired and applied revision and exact interval, and measure the actual send cadence on the Pi. |
 | Firmware release / Pi OS / Python | TBD | Tested on actual Pi and supported device libraries |
 | App Android build used for acceptance | TBD | Exact build/version |
 | Timezone | Confirm Asia/Manila or actual site zone | Applied configuration |
@@ -43,7 +44,7 @@ Prepared October 16, 2026. Use with the [hardware developer guide](../HARDWARE-D
 | HW12 | DO Bluetooth model/protocol and instrument identity selection | Bluetooth to Pi confirmed; implementation unknown | Instrumentation/firmware; valid DO |
 | HW13 | DO units/conversion, calibration, acquisition age, reconnect policy | TBD; no BLE UUID/vendor packet guessed | Instrumentation; valid mg/L and freshness |
 | HW14 | Clock source, RTC presence, drift/holdover and uncertainty bound | Unknown | Firmware/electrical; offline schedules |
-| HW15 | Physical pairing trigger and temporary presentation method | Backend challenge exists; physical UI TBD | Owner/developer; secure pairing |
+| HW15 | Phone access | Confirm device UUID, stable login name, delivery reference and recovery owner. Never record the password. | Owner provisions the login. Developer verifies independent Pi sync. |
 | HW16 | Fixed-portion inventory policy if that mode is selected | Backend cannot know portion mass | Owner/developer; safe portion admission |
 | HW17 | Per-profile schedule count, grace and scheduled Both enablement | Must validate; simulator count is not a hardware guarantee | Firmware; local schedules |
 | HW18 | Manual unknown inspection/clear procedure and scheduled unknown backend support | Manual wire event exists; scheduled counterpart not supported | Owner/backend/developer; unattended operation |

@@ -5,8 +5,9 @@ export type ErrorCode =
   | "AUTH_REQUIRED"
   | "ACCESS_DENIED"
   | "RESOURCE_NOT_FOUND"
-  | "PAIRING_EXPIRED"
-  | "PAIRING_INVALID"
+  | "LOGIN_INVALID"
+  | "INSUFFICIENT_INVENTORY"
+  | "INVENTORY_UNAVAILABLE"
   | "ACCESS_REVOKED"
   | "IDEMPOTENCY_CONFLICT"
   | "DEVICE_OFFLINE"
@@ -245,7 +246,7 @@ export async function sha256Hex(value: string) {
 }
 
 export async function takeRateLimit(
-  endpoint: "pair" | "device_write" | "pairing_window",
+  endpoint: "pair" | "device_write",
   subject: string,
 ) {
   const { data, error } = await admin.rpc("art38_take_rate_limit", {

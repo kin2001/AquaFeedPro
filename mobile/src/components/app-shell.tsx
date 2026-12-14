@@ -222,7 +222,7 @@ export function FeederContext({
         ))}
         {!access.devices.length ? (
           <Text style={Typography.supporting}>
-            No paired feeders. Pair a feeder to get started.
+            Connect a feeder to get started.
           </Text>
         ) : null}
         <Button

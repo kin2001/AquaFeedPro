@@ -1,3 +1,4 @@
+import { loginVerifier } from "../_shared/login-verifier.mjs";
 import {
   admin,
   apiError,
@@ -231,7 +232,7 @@ function configurationReadResult(value: unknown, requestId: string, negotiated =
     return negotiated ? { ...old, oxygen_report_interval_seconds: interval ?? null } : old;
   };
   const receipt = record(raw?.receipt);
-  const result = raw && { ...raw, desired_snapshot: project(raw.desired_snapshot), applied_snapshot: project(raw.applied_snapshot),
+  const result: Record<string, unknown> | null = raw && { ...raw, desired_snapshot: project(raw.desired_snapshot), applied_snapshot: project(raw.applied_snapshot),
     receipt: receipt ? { ...receipt, snapshot: project(receipt.snapshot) } : raw.receipt };
   const current = record(result?.current_state);
   const validState =
@@ -636,7 +637,7 @@ function normalizedDeviceDescriptor(value: unknown, expectedDeviceId: string) {
     device_id: expectedDeviceId,
     capabilities: {
       ...capabilities,
-      feed_capacity_g: capabilities.feed_capacity_g ?? null,
+      feed_capacity_g: capabilities?.feed_capacity_g ?? null,
     },
   };
 }
@@ -1519,7 +1520,7 @@ async function registerPushToken(request: Request, installation: string) {
     return apiError(requestId, 503, "SERVICE_UNAVAILABLE", "Push registration could not be saved.", true);
   const result = record(data);
   if (result?.status === "not_active")
-    return apiError(requestId, 403, "ACCESS_REVOKED", "Pair a feeder before enabling push notifications.");
+    return apiError(requestId, 403, "ACCESS_REVOKED", "Connect a feeder before enabling push notifications.");
   if (result?.status !== "ok" || typeof result.generation !== "number" || !Number.isSafeInteger(result.generation))
     return apiError(requestId, 503, "SERVICE_UNAVAILABLE", "Push registration could not be verified.", true);
   return json({ request_id: requestId, registered: true });
@@ -2238,7 +2239,7 @@ async function readMetricSnapshot(request: Request, installation: string, device
   for (const metric of ["do", "feed"]) {
     const resource = record(resources?.[metric]);
     const latest = resource?.latest === null ? null : normalizedMetricReading(resource?.latest);
-    const next = resource && { ...resource, latest };
+    const next: Record<string, unknown> | null = resource && { ...resource, latest };
     if (!next || (resource?.latest !== null && !latest) || !validMetricResource(next) || (latest && record(latest.observation)?.metric !== metric)) return monitoringError(requestId, "service_error");
     if (latest && serverTime && (Date.parse(String(latest.received_at)) > Date.parse(serverTime) ||
       (latest.observed_at !== null && (Date.parse(String(latest.observed_at)) > Date.parse(serverTime) ||
@@ -2360,7 +2361,7 @@ function badMethod(requestId: string) {
   );
 }
 
-async function pairInstallation(request: Request, installation: string) {
+async function loginInstallation(request: Request, installation: string) {
   const parsed = await readJson(request, crypto.randomUUID());
   if (parsed.response) return parsed.response;
   const body = record(parsed.value);
@@ -2370,16 +2371,15 @@ async function pairInstallation(request: Request, installation: string) {
     !onlyKeys(body, [
       "protocol_major",
       "request_id",
-      "device_id",
-      "challenge_id",
-      "pairing_secret",
+      "device_name",
+      "password",
     ])
   ) {
     return apiError(
       requestId,
       400,
       "INVALID_INPUT",
-      "The pairing request is invalid.",
+      "The login request is invalid.",
     );
   }
   if (!protocolMajor(body)) {
@@ -2392,48 +2392,41 @@ async function pairInstallation(request: Request, installation: string) {
   }
   if (
     !isUuid(body.request_id) ||
-    !isUuid(body.device_id) ||
-    !isUuid(body.challenge_id) ||
-    typeof body.pairing_secret !== "string" ||
-    characterLength(body.pairing_secret) < 1 ||
-    characterLength(body.pairing_secret) > 512
-  ) {
-    return apiError(
-      requestId,
-      422,
-      "VALIDATION_FAILED",
-      "The pairing request is invalid.",
-    );
-  }
-  const deviceId = body.device_id.toLowerCase();
-  const challengeId = body.challenge_id.toLowerCase();
+    typeof body.device_name !== "string" ||
+    !/^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$/.test(body.device_name) ||
+    typeof body.password !== "string" ||
+    !/^[A-Za-z0-9_-]{16,64}$/.test(body.password)
+  ) return apiError(requestId, 422, "VALIDATION_FAILED", "Invalid login details.");
+  const name = body.device_name.toLowerCase();
   try {
-    if (!(await takeRateLimit("pair", installation))) {
+    if (!(await takeRateLimit("pair", installation)) ||
+        !(await takeRateLimit("pair", await sha256Hex("login:" + name)))) {
       return apiError(
         requestId,
         429,
         "RATE_LIMITED",
-        "Pairing requests are temporarily limited.",
+        "Sign-in attempts are temporarily limited.",
         true,
       );
     }
-    const { data, error } = await admin.rpc("art38_redeem_pairing_challenge", {
-      p_device_id: deviceId,
-      p_challenge_id: challengeId,
+    const { data, error } = await admin.rpc("device_login", {
+      p_name: name,
       p_installation_id: installation,
-      p_verifier_hex: await sha256Hex(body.pairing_secret),
+      p_verifier_hex: await loginVerifier(name, body.password),
     });
     if (error)
       return apiError(
         requestId,
         503,
         "SERVICE_UNAVAILABLE",
-        "The pairing service is temporarily unavailable.",
+        "The login service is temporarily unavailable.",
         true,
       );
     const result = record(data);
     switch (result?.status) {
       case "paired": {
+        const deviceId = record(result.device)?.device_id;
+        if (!isUuid(deviceId)) throw new Error("Invalid login response");
         const device = normalizedDeviceDescriptor(result.device, deviceId);
         const access = normalizedAccess(result.access, deviceId);
         const shared = await admin
@@ -2455,41 +2448,15 @@ async function pairInstallation(request: Request, installation: string) {
         }
         return json({ request_id: requestId, device, access, metadata }, 201);
       }
-      case "expired":
-        return apiError(
-          requestId,
-          422,
-          "PAIRING_EXPIRED",
-          "The pairing challenge expired. Open a new pairing window on the device.",
-        );
-      case "attempts_exceeded":
-        return apiError(
-          requestId,
-          429,
-          "RATE_LIMITED",
-          "Too many pairing attempts. Open a new pairing window on the device.",
-        );
-      case "already_paired":
-        return apiError(
-          requestId,
-          409,
-          "ACCESS_DENIED",
-          "This installation already has access to the device.",
-        );
       default:
-        return apiError(
-          requestId,
-          422,
-          "PAIRING_INVALID",
-          "The pairing challenge is invalid or was already used.",
-        );
+        return apiError(requestId, 422, "LOGIN_INVALID", "Invalid device name or password.");
     }
   } catch {
     return apiError(
       requestId,
       503,
       "SERVICE_UNAVAILABLE",
-      "The pairing service is temporarily unavailable.",
+      "The login service is temporarily unavailable.",
       true,
     );
   }
@@ -2953,9 +2920,9 @@ Deno.serve(async (request: Request) => {
         request.headers.get("X-Contract-Version") === "2.8.0",
       );
     }
-    if (path === "/pair") {
+    if (path === "/login") {
       return request.method === "POST"
-        ? await pairInstallation(request, installation)
+        ? await loginInstallation(request, installation)
         : badMethod(fallbackRequestId);
     }
     const match = path?.match(UUID_IN_PATH);

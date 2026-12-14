@@ -453,8 +453,8 @@ export function ScheduleEditor({ scheduleId }: { scheduleId?: string }) {
         <EmptyState
           icon="calendar-clock"
           title="Choose a feeder"
-          description="Pair and select a feeder before changing its schedules."
-          action="Pair a feeder"
+          description="Connect a feeder before changing its schedules."
+          action="Connect a feeder"
           href="/devices/add"
         />
       </Sheet>

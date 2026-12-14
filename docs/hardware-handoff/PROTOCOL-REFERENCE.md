@@ -1,12 +1,12 @@
-# Device protocol reference: contract 2.7.0
+# Device protocol reference for contract 2.8.0
 
-Source commit `2d208eca9ad68485f0295eda33b8a5c5adfbeed2`. Read the [main guide](../HARDWARE-DEVELOPER-HANDOFF.md) for implementation and safety semantics. The tables below are generated from the current JSON Schema, followed by runtime rules that a schema alone cannot prove.
+Source commit `56d5b4224708200d968670bbd68a861500089815`. Start with the [independent telemetry and reporting changes](#independent-telemetry-and-reporting-280) for a capable device. The earlier field tables describe the retained legacy-compatible form. See the [main guide](../HARDWARE-DEVELOPER-HANDOFF.md) for implementation and safety.
 
 Canonical sources: [JSON Schema](../../contracts/schemas/v2.schema.json), [OpenAPI](../../contracts/openapi.yaml), [device route/parser](../../supabase/functions/device-api/index.ts), [telemetry parser](../../supabase/functions/_shared/telemetry.ts), and the ordered [migrations](../../supabase/migrations).
 
 ## Request construction
 
-Base: `<owner-approved Supabase project URL>/functions/v1`. Append `/device-api/v2/sync`, `/device-api/v2/wait` or `/device-api/v2/pairing-window`. These are POST routes. Do not append a device UUID to them: identity comes from the bearer credential.
+Base: `<owner-approved Supabase project URL>/functions/v1`. Append `/device-api/v2/sync` or `/device-api/v2/wait`. These are POST routes. Do not append a device UUID to them: identity comes from the bearer credential.
 
 ```http
 Authorization: Bearer <this feeder's private machine credential>
@@ -16,9 +16,15 @@ X-Protocol-Major: 2
 X-Request-Id: <UUID matching body.request_id>
 ```
 
-Use a real credential delivered securely at installation, never the placeholder. The source simulator sends these headers. Device parsers rely on the body protocol/request IDs; send both headers and body consistently. Installation routes instead require the phone's installation JWT and active membership. The Pi does not use `/app-api` to submit its own manual feed requests.
+Use a real credential delivered securely at installation, never the placeholder. The source simulator sends these headers. Device parsers rely on the body protocol/request IDs; send both headers and body consistently. The phone uses its installation JWT to request access. Subsequent protected operations check active membership. The Pi does not use `/app-api` to submit its own manual feed requests.
 
 `device-api` has gateway `verify_jwt=false` because the device token is not a Supabase Auth JWT. The handler still authenticates it against a private verifier on every request. `app-api` has `verify_jwt=true` and checks installation access. A disabled gateway JWT check is not public unauthenticated device access.
+
+## Phone sign-in
+
+Only the phone calls POST /app-api/v2/login. Its anonymous installation JWT authenticates the request. The JSON body has exactly four fields, as shown in the [synthetic login example](../../contracts/fixtures/examples/v2/login-request-valid.json). The app supplies protocol_major and request_id. The user enters device_name and password.
+
+A 201 response identifies the device, access grant and shared metadata. An incorrect name or password returns 422 LOGIN_INVALID. A throttled request returns 429 RATE_LIMITED. The old /pair and /pairing-window routes are retired. Keep sign-in requests out of firmware and sync journals.
 
 ## Example files and how to use them
 
@@ -32,8 +38,6 @@ All example UUIDs, timestamps, readings, doses and timing values are synthetic d
 | [04-configuration-both.json](examples/04-configuration-both.json) | `ConfigurationSnapshot` | A desired configuration containing one daily Both schedule; requires approved capability. |
 | [05-wait-request.json](examples/05-wait-request.json) | `DeviceWaitRequest` | Initial wake request; token null. |
 | [06-wait-response.json](examples/06-wait-response.json) | `DeviceWaitResponse` | Wake hint only, no command or trusted time. |
-| [07-pairing-window-request.json](examples/07-pairing-window-request.json) | `PairingWindowRequest` | Request after authorized physical pairing action. |
-| [08-pairing-window-response.json](examples/08-pairing-window-response.json) | `PairingWindowResponse` | Secret-bearing response, illustrative placeholder only; never log real content. |
 | [09-manual-both-events.json](examples/09-manual-both-events.json) | `RunEvent[]` | Normal Both lifecycle as an array of six individual RunEvent objects. |
 | [10-unknown-event.json](examples/10-unknown-event.json) | `RunEvent` | Alternative unknown first-step event after an uncertain restart. |
 | [11-maintenance-event.json](examples/11-maintenance-event.json) | `RunEvent` | Alternative manual maintenance resolution; prior outcome stays unknown. |
@@ -59,7 +63,7 @@ The events file is an array to place under `DeviceSyncRequest.events`, not a new
 
 ### DeviceSyncRequest
 
-Authenticated device sync. Runtime validation also requires latest_sample.sequence to equal live_sequence and rejects duplicate identities within one body. Persist samples and contact atomically, and ACK only identities durably stored. Old, future, uncertain, or invalid device time cannot create a fresh trusted metric.
+Authenticated device sync. The fields below describe the legacy-compatible form. For the 2.8.0 additions, use the [independent telemetry and reporting section](#independent-telemetry-and-reporting-280). Runtime validation also requires latest_sample.sequence to equal live_sequence and rejects duplicate identities within one body. Persist samples and contact atomically, and ACK only identities durably stored. Old, future, uncertain, or invalid device time cannot create a fresh trusted metric.
 
 | Field | Required | Type / constraints | Meaning from schema |
 | --- | --- | --- | --- |
@@ -346,26 +350,6 @@ Dissolved oxygen is mg/L; thresholds are configuration only, not biological advi
 | `work_token` | Yes | string; maxLength=128 | Opaque wake-up watermark only; it contains no work details and is not a clock sample. |
 | `changed` | Yes | boolean | False only when the wait reached its 20 second timeout without a change. |
 
-### PairingWindowRequest
-
-
-
-| Field | Required | Type / constraints | Meaning from schema |
-| --- | --- | --- | --- |
-| `protocol_major` | Yes | ProtocolMajor |  |
-| `request_id` | Yes | Uuid |  |
-
-### PairingWindowResponse
-
-Device-only secret response; never log or send the machine credential to the phone. Physical presentation is hardware-owned.
-
-| Field | Required | Type / constraints | Meaning from schema |
-| --- | --- | --- | --- |
-| `request_id` | Yes | Uuid |  |
-| `challenge_id` | Yes | Uuid |  |
-| `pairing_secret` | Yes | string; minLength=1; maxLength=512 |  |
-| `expires_at` | Yes | UtcDateTime |  |
-
 ### CapabilityProfile
 
 Shared device monitoring, hopper capacity and schedule limits plus exactly two independent nozzle dose capabilities.
@@ -480,7 +464,7 @@ Occurrence identity is device_id + schedule_id + local date; nozzle, dose and re
 - **SensorQuality:** "valid" / "unavailable" / "uncalibrated" / "error".
 - **TimeQuality:** "synced" / "rtc" / "uncertain" / "invalid".
 - **MeasurementQuality:** "valid" / "unavailable" / "uncalibrated" / "error".
-- **ErrorCode:** "INVALID_INPUT" / "AUTH_REQUIRED" / "ACCESS_DENIED" / "RESOURCE_NOT_FOUND" / "DEVICE_OFFLINE" / "DEVICE_BUSY" / "DOSE_UNSUPPORTED" / "DOSE_OUT_OF_RANGE" / "CONFIG_CONFLICT" / "CONFIG_PENDING" / "METADATA_CONFLICT" / "CLOCK_UNTRUSTED" / "PAIRING_EXPIRED" / "PAIRING_INVALID" / "ACCESS_REVOKED" / "COMMAND_EXPIRED" / "IDEMPOTENCY_CONFLICT" / "SAFETY_LOCKOUT" / "PROTOCOL_UNSUPPORTED" / "PAYLOAD_TOO_LARGE" / "RATE_LIMITED" / "SERVICE_UNAVAILABLE" / "CAPABILITY_MISMATCH" / "VALIDATION_FAILED" / "INVENTORY_UNAVAILABLE" / "INSUFFICIENT_INVENTORY".
+- **ErrorCode:** "INVALID_INPUT" / "AUTH_REQUIRED" / "ACCESS_DENIED" / "RESOURCE_NOT_FOUND" / "DEVICE_OFFLINE" / "DEVICE_BUSY" / "DOSE_UNSUPPORTED" / "DOSE_OUT_OF_RANGE" / "CONFIG_CONFLICT" / "CONFIG_PENDING" / "METADATA_CONFLICT" / "CLOCK_UNTRUSTED" / "LOGIN_INVALID" / "ACCESS_REVOKED" / "COMMAND_EXPIRED" / "IDEMPOTENCY_CONFLICT" / "SAFETY_LOCKOUT" / "PROTOCOL_UNSUPPORTED" / "PAYLOAD_TOO_LARGE" / "RATE_LIMITED" / "SERVICE_UNAVAILABLE" / "CAPABILITY_MISMATCH" / "VALIDATION_FAILED" / "INVENTORY_UNAVAILABLE" / "INSUFFICIENT_INVENTORY".
 
 
 ## Runtime rules to implement in addition to the field tables
@@ -500,7 +484,7 @@ At most one live sample plus 99 backlog samples, or 100 backlog samples without 
 - DO quality `valid` requires a finite nonnegative mg/L value. Every other DO quality requires null DO.
 - Feed quality `valid` requires finite nonnegative grams, percentage from 0 through 100, and a positive calibration revision. Every other feed quality requires all three null.
 - `actuator.state=idle` requires null active_sequence_id; `feeding` requires a UUID. Keep the feeding reservation through physical settling; fault/unknown must be truthful and retain the affected identity when known.
-- A null `latest_sample` is permitted. Contact and sensor quality are separate. Current metric freshness is about 30 seconds; contact freshness is about 45 seconds in the monitoring implementation. The manual admission code also checks contact state and a one-minute contact-age bound; do not collapse all these values into one safety timer.
+- A null `latest_sample` is permitted. Contact and sensor quality are separate. Legacy sample freshness is about 30 seconds; contact freshness is about 45 seconds in the monitoring implementation. Independent stock admission requires a trustworthy measurement no older than 30 seconds. The oxygen reporting interval affects the separate report-overdue indicator. The manual admission code also checks contact state and a one-minute contact-age bound; do not collapse all these values into one safety timer.
 
 ### Configuration reports
 
@@ -531,3 +515,23 @@ The physical device uses the approved profile supplied at provisioning; it canno
 Errors use ErrorEnvelope/ApiError above. Preserve the server error code and a sanitized correlation ID. Use retryable as a hint, not as permission to repeat physical execution. Retry transport/server failures with the same event records; pause and diagnose authorization, version, malformed payload, profile or identity conflicts. Split oversized batches. On 429, respect any server retry guidance and use bounded backoff. On 401, ask the owner to verify/reprovision the proper machine credential; never rotate credentials autonomously or bypass authentication.
 
 A bad event at the front of the outbox may block later evidence. Preserve it, stop any unsafe dependent work, and correct the firmware/contract mismatch through a reviewed process. Do not silently drop a run event or assign it a different identity. Telemetry may be bounded with explicit local loss evidence; feeding events and occurrence identities require a separate retention policy that preserves recovery safety.
+
+## Independent telemetry and reporting (2.8.0)
+
+The firmware still posts to `/device-api/v2/sync` with `protocol_major: 2`. Owner provisioning supplies a verified `independent_telemetry_v1: true` profile. Set `latest_sample: null` and `backlog_samples: []` when sending `metric_telemetry`. The app's `X-Contract-Version: 2.8.0` header is for negotiated app responses. It cannot enroll a device.
+
+| Field | Firmware behavior |
+| --- | --- |
+| `metric_telemetry.live.do`, `metric_telemetry.live.feed` | Both keys required. Either slot can be null when there is no new observation. When present, the metric matches its slot and `boot_id` and `sequence` match the enclosing boot and live sequence. |
+| `metric_telemetry.backlog` | Keep original identities, contents and times. Backlog can add history but cannot advance the current metric. Each metric is counted separately toward the limit of 100 observations including live slots, within the 262,144-byte sync body limit. |
+| Observation identity | `metric`, `boot_id`, `sequence`. Preserve exact original content on retry. Stock and DO captured at different times must keep their own timestamps even when sent together. |
+| Observation values | All observation keys are required. For DO use `do_mg_l`; stock uses `feed_remaining_g`, `feed_percent` and `calibration_revision` when valid. Set inapplicable values to null. A new unavailable/error observation can change current quality while a null slot leaves the corresponding current value alone. |
+| Observation times | Preserve original `measured_at` and `captured_at` (nullable per schema) with `time_quality`. The server derives `observed_at` from reliable nonfuture measured time when available, otherwise a trustworthy capture time, otherwise null. Keep measurement and receipt time separate. Stock admission needs fresh trustworthy measured stock. |
+| `acknowledged_metrics` | ACK items identify `metric`, `boot_id`, `sequence`. Metric mode returns empty legacy `acknowledged_samples`. Validate the ACKs against what was sent. Keep unacknowledged observations and run events durable. |
+| `oxygen_report_interval_seconds` | Required nullable key in negotiated configuration snapshots and metric-mode device configuration reports. Values are null, 15, 30, 60, 3600, 7200, 14400 or 28800 seconds. Null leaves cadence unconfigured. Persist the full snapshot atomically and echo the exact applied revision and value including null. Keep feed stock and contact checks on their own cadence. |
+
+See the [metric sync request](examples/metric-280-sync-valid.json), [metric ACK response](examples/metric-280-sync-response-valid.json), [desired/applied configuration read](examples/metric-280-configuration-valid.json), and [configuration ACK](examples/reporting-ack-valid.json). The earlier field tables and numbered fixtures document the retained legacy-compatible wire form.
+
+On the app side, use an installation JWT, active access, `X-Protocol-Major: 2`, a request ID and `X-Contract-Version: 2.8.0` for the negotiated monitoring reads. Under `/app-api/v2/devices/{id}`, `/monitoring/metrics` returns independent current readings and `/monitoring/readings?date=2026-12-05&metric=do` returns a paged Philippine-day history. Use `?time=unknown&metric=do` with no date for unknown time. Carry the opaque cursor with the same filters. `/monitoring/do` supports 1h, 6h and 24h graphs. `/history` distinguishes reported occurrence, receipt and original creation time. Refer to [OpenAPI](../../contracts/openapi.yaml) for queries and response types.
+
+The validated sync payload goes to one `backend_sync_device` transaction. Retrying after a lost response still requires the same immutable identities. A socket wake or any hint from `device:<id>:updates` does not deliver a command. The device obtains commands only through its authenticated sync response.

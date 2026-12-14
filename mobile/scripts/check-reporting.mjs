@@ -980,7 +980,7 @@ async function contactFixture({
     },
   });
   const session = () => ({
-    access_token: "offline-only",
+    access_token: "offline-only-password",
     user: { id: liveInstallation, is_anonymous: true },
     expires_at: expiredSession ? 1 : Number.MAX_SAFE_INTEGER,
   });
@@ -1140,8 +1140,8 @@ async function contactFixture({
     async fetch(url, init) {
       const body = init.body ? JSON.parse(init.body) : null;
       requests.push({ method: init.method, body, headers: init.headers });
-      if (init.method === "POST" && url.endsWith("/pair")) {
-        const id = body.device_id;
+      if (init.method === "POST" && url.endsWith("/login")) {
+        const id = secondDevice;
         ids.push(id);
         rows.set(id, {
           device_id: id,
@@ -1738,10 +1738,9 @@ for (const kind of ["unknown", "stale", "future", "invalid", "wall", "mono"]) {
 {
   const f = await contactFixture();
   const gate = f.gateQuery();
-  const paired = await f.access().pairDevice({
-    device_id: secondDevice,
-    challenge_id: "33333333-3333-4333-8333-333333333333",
-    pairing_secret: "offline-only",
+  const paired = await f.access().connectDevice({
+    device_name: "AquaFeed-001",
+    password: "offline-only-password",
   });
   f.publish();
   assert.equal(paired.contactFreshness, "unknown");

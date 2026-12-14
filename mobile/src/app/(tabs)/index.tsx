@@ -690,8 +690,8 @@ export default function HomeScreen() {
         <EmptyState
           icon="waves"
           title="Connect a feeder"
-          description="Pair a feeder to see its status here."
-          action="Pair feeder"
+          description="Connect a feeder to see its status here."
+          action="Connect feeder"
           href="/devices/add"
         />
       </AppPage>

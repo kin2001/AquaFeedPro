@@ -233,8 +233,8 @@ export default function DeviceScreen() {
           <EmptyState
             icon="cpu"
             title="No feeders yet"
-            description="Pair a feeder to manage it here."
-            action="Pair feeder"
+            description="Connect a feeder to manage it here."
+            action="Connect feeder"
             href="/devices/add"
           />
         ) : (

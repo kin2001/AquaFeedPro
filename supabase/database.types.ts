@@ -505,14 +505,8 @@ isOneToOne: false
 "art38_authenticate_device":
 { Args: { "p_verifier_hex": string }; Returns: string
                            },
-"art38_create_pairing_challenge":
-{ Args: { "p_challenge_id": string,"p_device_id": string,"p_device_verifier_hex": string,"p_request_id": string,"p_verifier_hex": string }; Returns: Json
-                           },
 "art38_provision_simulated_device":
 { Args: { "p_allow_rotation"?: boolean,"p_credential_verifier_hex": string,"p_device_id": string }; Returns: Json
-                           },
-"art38_redeem_pairing_challenge":
-{ Args: { "p_challenge_id": string,"p_device_id": string,"p_installation_id": string,"p_verifier_hex": string }; Returns: Json
                            },
 "art38_revoke_device_access":
 { Args: { "p_device_id": string,"p_installation_id": string }; Returns: Json
@@ -583,8 +577,14 @@ isOneToOne: false
 "backend_sync_metrics":
 { Args: { "p_boot_id": string,"p_device_id": string,"p_device_verifier_hex": string,"p_live_sequence": number,"p_metric_telemetry": Json }; Returns: Json
                            },
+"device_login":
+{ Args: { "p_installation_id": string,"p_name": string,"p_verifier_hex": string }; Returns: Json
+                           },
 "rt01_device_work_token":
 { Args: { "p_device_id": string }; Returns: string
+                           },
+"set_device_login":
+{ Args: { "p_device_id": string,"p_name": string,"p_rotate": boolean,"p_verifier_hex": string }; Returns: boolean
                            }
           }
           Enums: {

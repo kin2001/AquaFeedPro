@@ -12,14 +12,8 @@ import {
   record,
   requestIdFrom,
   sha256Hex,
-  takeRateLimit,
 } from "../_shared/device-access.ts";
 import { validSyncTelemetry, validOxygenReportInterval } from "../_shared/telemetry.ts";
-
-function pairingWindowPath(request: Request) {
-  const pathname = new URL(request.url).pathname;
-  return /\/device-api\/v2\/pairing-window$/.test(pathname);
-}
 
 function deviceSyncPath(request: Request) {
   const pathname = new URL(request.url).pathname;
@@ -44,8 +38,7 @@ const ERROR_CODES = new Set([
   "CONFIG_CONFLICT",
   "CONFIG_PENDING",
   "CLOCK_UNTRUSTED",
-  "PAIRING_EXPIRED",
-  "PAIRING_INVALID",
+  "LOGIN_INVALID",
   "ACCESS_REVOKED",
   "COMMAND_EXPIRED",
   "IDEMPOTENCY_CONFLICT",
@@ -852,14 +845,6 @@ async function syncManualFeed(
   });
 }
 
-function newPairingSecret() {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/g, "");
-}
-
 Deno.serve(async (request: Request) => {
   const fallbackRequestId = crypto.randomUUID();
   try {
@@ -903,8 +888,7 @@ Deno.serve(async (request: Request) => {
     const deviceId = authenticatedDeviceId.toLowerCase();
     const syncPath = deviceSyncPath(request);
     const waitPath = deviceWaitPath(request);
-    const pairPath = pairingWindowPath(request);
-    if (!syncPath && !waitPath && !pairPath) {
+    if (!syncPath && !waitPath) {
       return apiError(
         fallbackRequestId,
         404,
@@ -923,7 +907,8 @@ Deno.serve(async (request: Request) => {
     if (syncPath)
       return await syncManualFeed(request, deviceId, deviceVerifier);
 
-    if (waitPath) {
+    // Only the validated work-token wait route remains.
+    {
       const parsed = await readJson(request, crypto.randomUUID());
       if (parsed.response) return parsed.response;
       const body = record(parsed.value);
@@ -1010,99 +995,6 @@ Deno.serve(async (request: Request) => {
         );
       }
     }
-
-    const parsed = await readJson(request, crypto.randomUUID());
-    if (parsed.response) return parsed.response;
-    const body = record(parsed.value);
-    const requestId = requestIdFrom(body);
-    if (!body || !onlyKeys(body, ["protocol_major", "request_id"])) {
-      return apiError(
-        requestId,
-        400,
-        "INVALID_INPUT",
-        "The pairing-window request is invalid.",
-      );
-    }
-    if (!protocolMajor(body)) {
-      return apiError(
-        requestId,
-        422,
-        "PROTOCOL_UNSUPPORTED",
-        "Protocol major 2 is required.",
-      );
-    }
-    if (!isUuid(body.request_id)) {
-      return apiError(
-        requestId,
-        422,
-        "VALIDATION_FAILED",
-        "The request identifier is invalid.",
-      );
-    }
-    if (!(await takeRateLimit("pairing_window", deviceId))) {
-      return apiError(
-        requestId,
-        429,
-        "RATE_LIMITED",
-        "Pairing windows are temporarily limited.",
-        true,
-      );
-    }
-
-    const pairingSecret = newPairingSecret();
-    const challengeId = crypto.randomUUID();
-    const created = await admin.rpc("art38_create_pairing_challenge", {
-      p_device_id: deviceId,
-      p_challenge_id: challengeId,
-      p_request_id: requestId,
-      p_verifier_hex: await sha256Hex(pairingSecret),
-      p_device_verifier_hex: deviceVerifier,
-    });
-    if (created.error) {
-      return apiError(
-        requestId,
-        503,
-        "SERVICE_UNAVAILABLE",
-        "The pairing service is temporarily unavailable.",
-        true,
-      );
-    }
-    const result = record(created.data);
-    if (result?.status === "request_reused") {
-      return apiError(
-        requestId,
-        409,
-        "IDEMPOTENCY_CONFLICT",
-        "This request identifier was already used.",
-      );
-    }
-    if (result?.status === "not_active") {
-      return apiError(
-        requestId,
-        401,
-        "AUTH_REQUIRED",
-        "The device credential is no longer active.",
-      );
-    }
-    const expiresAt = normalizeUtcTimestamp(result?.expires_at);
-    if (result?.status !== "created" || expiresAt === null) {
-      return apiError(
-        requestId,
-        503,
-        "SERVICE_UNAVAILABLE",
-        "The pairing window could not be verified.",
-        true,
-      );
-    }
-    return json(
-      {
-        request_id: requestId,
-        challenge_id: challengeId,
-        pairing_secret: pairingSecret,
-        expires_at: expiresAt,
-      },
-      201,
-    );
   } catch {
     return apiError(
       fallbackRequestId,

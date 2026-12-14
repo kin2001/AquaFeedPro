@@ -1,5 +1,6 @@
-import { randomBytes, randomUUID, createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { loginVerifier } from "../functions/_shared/login-verifier.mjs";
+import { randomBytes, createHash } from "node:crypto";
+import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,7 +25,7 @@ function requiredEnv(...names) {
 
 function assertDevelopmentProject(url) {
   const parsed = new URL(url);
-  if (parsed.protocol !== "https:" || parsed.hostname !== DEV_HOST) {
+  if (parsed.protocol !== "https:" || parsed.host !== DEV_HOST) {
     throw new Error(
       "This provisioning tool only accepts the configured AquaFeed development project.",
     );
@@ -35,31 +36,12 @@ function assertDevelopmentProject(url) {
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-// Public and permanent: derived from device_id alone, so restarts, resume and credential
-// rotation never change the printed bytes. Keep the shape in step with
-// deviceIdentityQrPayload in mobile/src/lib/device-access-state.ts.
-export function deviceIdentity(deviceId) {
-  return {
-    device_id: deviceId,
-    label: `…${deviceId.slice(-6).toUpperCase()}`,
-    qr_payload: JSON.stringify({
-      protocol_major: 2,
-      purpose: "device_identity",
-      device_id: deviceId,
-    }),
-  };
-}
-
 function hash(value) {
   return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
 function credentialPath(deviceId, directory = privateDir) {
   return path.join(directory, `device-${deviceId}-credential.json`);
-}
-
-function pairingPath(deviceId) {
-  return path.join(privateDir, `pairing-${deviceId}-${randomUUID()}.json`);
 }
 
 function provisionedPath(deviceId, directory = privateDir) {
@@ -187,60 +169,6 @@ export async function ensureResumeCredentials(
   return credentials;
 }
 
-async function requestPairingWindow(origin, deviceId, credential) {
-  const requestId = randomUUID();
-  const response = await fetch(
-    `${origin}/functions/v1/device-api/v2/pairing-window`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${credential}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ protocol_major: 2, request_id: requestId }),
-    },
-  );
-  if (!response.ok)
-    throw new Error(
-      `Pairing-window request failed with HTTP ${response.status}.`,
-    );
-  const body = await response.json();
-  if (
-    body?.request_id !== requestId ||
-    typeof body.challenge_id !== "string" ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-      body.challenge_id,
-    ) ||
-    typeof body.pairing_secret !== "string" ||
-    Array.from(body.pairing_secret).length < 1 ||
-    Array.from(body.pairing_secret).length > 512 ||
-    typeof body.expires_at !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(body.expires_at) ||
-    Number.isNaN(Date.parse(body.expires_at))
-  ) {
-    throw new Error("The device service returned an invalid pairing window.");
-  }
-  const pairingPayload = JSON.stringify({
-    protocol_major: 2,
-    device_id: deviceId,
-    challenge_id: body.challenge_id,
-    pairing_secret: body.pairing_secret,
-  });
-  await writeFile(
-    pairingPath(deviceId),
-    JSON.stringify(
-      {
-        device_id: deviceId,
-        expires_at: body.expires_at,
-        pairing_payload: pairingPayload,
-      },
-      null,
-      2,
-    ),
-    { flag: "wx", mode: 0o600 },
-  );
-}
-
 async function provision(origin, serverKey, initialize) {
   await mkdir(privateDir, { recursive: true, mode: 0o700 });
   const credentials = initialize
@@ -300,56 +228,68 @@ async function provision(origin, serverKey, initialize) {
       },
     );
   }
-  for (const { device_id, credential } of credentials)
-    await requestPairingWindow(origin, device_id, credential);
+  await configureLogins(origin, serverKey);
 }
 
-async function createPairingWindows(origin) {
-  const credentials = await Promise.all(
-    DEVICE_IDS.map(async (deviceId) => {
-      if (!(await isProvisioned(deviceId)))
-        throw new Error(
-          "Provision both simulator devices before creating pairing windows.",
-        );
-      return loadOrCreateCredential(deviceId);
-    }),
+export async function configureLogins(
+  origin,
+  serverKey,
+  directory = privateDir,
+  rotateName,
+) {
+  const names = DEVICE_IDS.map(
+    (_, i) => "AquaFeed-" + String(i + 1).padStart(3, "0"),
   );
-  for (const { device_id, credential } of credentials) {
-    await requestPairingWindow(origin, device_id, credential);
-  }
-}
-
-// Loaded on demand so the other commands and the recovery check need no install.
-export async function identityQrSvg(qrPayload) {
-  const { default: QRCode } = await import("qrcode");
-  return QRCode.toString(qrPayload, {
-    type: "svg",
-    errorCorrectionLevel: "M",
-    margin: 4,
-  });
-}
-
-// The identity files hold no secret: print the SVG with the label.
-async function exportIdentities() {
-  await mkdir(privateDir, { recursive: true, mode: 0o700 });
-  for (const deviceId of DEVICE_IDS) {
-    if (!(await isProvisioned(deviceId)))
-      throw new Error(
-        "Provision the simulator devices before exporting identities.",
+  if (rotateName !== undefined && !names.includes(rotateName))
+    throw new Error("Choose AquaFeed-001 or AquaFeed-002.");
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  for (const [index, device_id] of DEVICE_IDS.entries()) {
+    const device_name = names[index];
+    if (rotateName && device_name !== rotateName) continue;
+    const file = path.join(directory, device_name + ".json");
+    const pending = file + ".pending";
+    const source = rotateName ? pending : file;
+    if (!(await pathExists(source))) {
+      await writeFile(
+        source,
+        JSON.stringify({
+          device_name,
+          password: randomBytes(18).toString("base64url"),
+        }) + "\n",
+        { flag: "wx", mode: 0o600 },
       );
-    await writeFile(
-      path.join(privateDir, `identity-${deviceId}.json`),
-      JSON.stringify(deviceIdentity(deviceId), null, 2),
-    );
-    await writeFile(
-      path.join(privateDir, `identity-${deviceId}.svg`),
-      await identityQrSvg(deviceIdentity(deviceId).qr_payload),
-    );
+    }
+    const saved = JSON.parse(await readFile(source, "utf8"));
+    if (
+      saved.device_name !== device_name ||
+      typeof saved.password !== "string" ||
+      !/^[A-Za-z0-9_-]{24}$/.test(saved.password)
+    )
+      throw new Error("Restore the original private login file.");
+    const result = await fetch(origin + "/rest/v1/rpc/set_device_login", {
+      method: "POST",
+      headers: {
+        apikey: serverKey,
+        Authorization: "Bearer " + serverKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        p_device_id: device_id,
+        p_name: device_name,
+        p_rotate: Boolean(rotateName),
+        p_verifier_hex: await loginVerifier(device_name, saved.password),
+      }),
+    });
+    if (!result.ok || (await result.json()) !== true)
+      throw new Error(
+        "Login setup failed for " +
+          device_name +
+          ". Check provisioning and restore the original private login file before retrying.",
+      );
+    if (rotateName) await rename(pending, file);
   }
 }
 
-// Lost-phone recovery: ends one installation's access to one feeder. Other phones, the
-// feeder's schedules and its history are untouched (art38_revoke_device_access).
 async function revokeInstallation(origin, serverKey, deviceId, installationId) {
   if (!DEVICE_IDS.includes(deviceId) || !UUID.test(installationId))
     throw new Error("Use `revoke <simulator device id> <installation id>`.");
@@ -393,10 +333,13 @@ if (
         requiredEnv("SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"),
         false,
       );
-    } else if (command === "pair") {
-      await createPairingWindows(origin);
-    } else if (command === "identity") {
-      await exportIdentities();
+    } else if (command === "logins" || command === "rotate") {
+      await configureLogins(
+        origin,
+        requiredEnv("SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"),
+        privateDir,
+        command === "rotate" ? (process.argv[3] ?? "") : undefined,
+      );
     } else if (command === "revoke") {
       await revokeInstallation(
         origin,
@@ -406,7 +349,7 @@ if (
       );
     } else {
       throw new Error(
-        "Use `provision`, `resume`, `pair`, `identity`, or `revoke`.",
+        "Use `provision`, `resume`, logins, rotate, or `revoke`.",
       );
     }
     if (command !== "revoke")

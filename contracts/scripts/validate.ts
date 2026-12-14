@@ -365,11 +365,11 @@ function checkOpenApi(): void {
       responses?: Record<string, string>;
     }
   > = {
-    "/app-api/v2/pair": {
+    "/app-api/v2/login": {
       method: "post",
       auth: "InstallationJwt",
-      request: "PairRequest",
-      responses: { "201": "PairResponse" },
+      request: "LoginRequest",
+      responses: { "201": "LoginResponse" },
     },
     "/app-api/v2/devices/{id}/feed": {
       method: "post",
@@ -485,12 +485,6 @@ function checkOpenApi(): void {
       auth: "DeviceCredential",
       request: "DeviceWaitRequest",
       responses: { "200": "DeviceWaitResponse" },
-    },
-    "/device-api/v2/pairing-window": {
-      method: "post",
-      auth: "DeviceCredential",
-      request: "PairingWindowRequest",
-      responses: { "201": "PairingWindowResponse" },
     },
   };
   assert.deepEqual(

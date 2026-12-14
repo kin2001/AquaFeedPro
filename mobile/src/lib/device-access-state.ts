@@ -69,13 +69,6 @@ export async function clearPersistedSelectionSafely(
   return false;
 }
 
-export type PairingQrPayload = {
-  protocol_major: 2;
-  device_id: string;
-  challenge_id: string;
-  pairing_secret: string;
-};
-
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function protocolStringLength(value: string) {
@@ -129,106 +122,11 @@ export function contactFreshnessAt(
     : "stale";
 }
 
-export function parsePairingQrPayload(value: string): PairingQrPayload | null {
-  if (value.length > 8192) return null;
-  try {
-    const payload: unknown = JSON.parse(value);
-    if (typeof payload !== "object" || payload === null) return null;
-    const record = payload as Record<string, unknown>;
-    if (
-      record.protocol_major !== 2 ||
-      !isUuid(record.device_id) ||
-      !isUuid(record.challenge_id) ||
-      typeof record.pairing_secret !== "string" ||
-      protocolStringLength(record.pairing_secret) < 1 ||
-      protocolStringLength(record.pairing_secret) > 512 ||
-      Object.keys(record).some(
-        (key) =>
-          key !== "protocol_major" &&
-          key !== "device_id" &&
-          key !== "challenge_id" &&
-          key !== "pairing_secret",
-      )
-    ) {
-      return null;
-    }
-    return {
-      protocol_major: 2,
-      device_id: record.device_id.toLowerCase(),
-      challenge_id: record.challenge_id.toLowerCase(),
-      pairing_secret: record.pairing_secret,
-    };
-  } catch {
-    return null;
-  }
-}
-
-// Permanent, printable and public: names the feeder only. It carries no secret and
-// grants nothing; access still needs a fresh pairing window (PairingQrPayload).
-export type DeviceIdentityQr = {
-  protocol_major: 2;
-  purpose: "device_identity";
-  device_id: string;
-};
-
-// Key order is fixed so the printed bytes never change for the same feeder.
-export function deviceIdentityQrPayload(deviceId: string) {
-  return JSON.stringify({
-    protocol_major: 2,
-    purpose: "device_identity",
-    device_id: deviceId.toLowerCase(),
-  });
-}
-
-export function parseDeviceIdentityQrPayload(
-  value: string,
-): DeviceIdentityQr | null {
-  if (value.length > 8192) return null;
-  try {
-    const record: unknown = JSON.parse(value);
-    if (typeof record !== "object" || record === null) return null;
-    const { protocol_major, purpose, device_id, ...extra } = record as Record<
-      string,
-      unknown
-    >;
-    if (
-      protocol_major !== 2 ||
-      purpose !== "device_identity" ||
-      !isUuid(device_id) ||
-      Object.keys(extra).length > 0
-    ) {
-      return null;
-    }
-    return {
-      protocol_major: 2,
-      purpose: "device_identity",
-      device_id: device_id.toLowerCase(),
-    };
-  } catch {
-    return null;
-  }
-}
-
-export function isPairingSecret(value: string) {
-  const length = protocolStringLength(value);
-  return length >= 1 && length <= 512;
-}
-
-const pairingCodesSafeToRetry = new Set([
-  "RATE_LIMITED",
-  "ACCESS_REVOKED",
-  "ACCESS_DENIED",
-  "RESOURCE_NOT_FOUND",
-  "INVALID_INPUT",
-  "VALIDATION_FAILED",
-  "PROTOCOL_UNSUPPORTED",
-  "AUTH_REQUIRED",
-  "SESSION_UNAVAILABLE",
-  "SESSION_CHANGED",
-]);
-
-export function pairingFailureNeedsNewWindow(code: unknown) {
-  return typeof code !== "string" || !pairingCodesSafeToRetry.has(code);
+export function validDeviceLogin(name: string, password: string) {
+  return (
+    /^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$/.test(name.trim()) &&
+    /^[A-Za-z0-9_-]{16,64}$/.test(password)
+  );
 }
 
 export function validatePairingLabels(alias: string, location: string) {

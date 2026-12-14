@@ -1,17 +1,6 @@
 # Android preview and hardware handoff
 
-**Scope:** ART-45 D6 source handoff for the integrated D2-D5 app and
-simulator. It records a reproducible Android preview configuration and
-future hardware evidence needs. The [Android build receipt](ART-45-ANDROID-BUILD.md)
-pins the verified preview APK; physical feeder testing and hardware calibration
-remain unverified.
-
-**Updated:** October 10, 2026
-
-This is the current implementation status for the v2 contract. The D1-only
-status in [contracts/README.md](../contracts/README.md) has been updated.
-Older D1 and toolchain notes remain historical where they describe work
-completed before D2-D5.
+Updated December 15, 2026. Use the [phone sign-in instructions](#phone-sign-in-and-controller-access) with the PR #97 build from commit 56d5b42. The October [build receipt](ART-45-ANDROID-BUILD.md) and earlier preview workflow below are historical. They predate device passwords. Phone UI and physical hardware acceptance remain open.
 
 ## Android preview
 
@@ -40,7 +29,7 @@ The app's Supabase client reads `EXPO_PUBLIC_SUPABASE_URL` and
 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Set those to the approved development
 URL and publishable key in the EAS `development` environment; both are public
 client values, not authorization. Values are not recorded here. Never place
-service-role keys, device credentials, pairing payloads, or private tokens in
+service-role keys, device credentials, login passwords, or private tokens in
 the app bundle. The production profile maps only to the production
 environment; no production backend or release is authorized by D6.
 
@@ -151,90 +140,13 @@ Never put the device credential itself in a command, shell history, log, app,
 or build archive. The `--credential-file` path must remain private and match
 the selected device ID.
 
-## Development transport and access recovery
+## Phone sign-in and controller access
 
-Use only the approved development Supabase project and controlled simulator
-fixtures. The preview APK gets the development URL and publishable key from
-EAS; it never gets a device credential. The simulator's --credential-file
-input is a private device credential and must stay outside Git, build
-archives, app storage, logs, and chat. Do not place a credential in a
-command line or shell history.
+Install the Android build from PR #97 or a later build containing device login. Open **Settings → Feeders → Add**. Enter the stable device name and the password provided privately by the owner. Tap **Connect device**. For the revision-6 simulator, enter `AquaFeed-001` even when the dashboard displays **Dev 1**.
 
-Provisioning and live API calls are authorized-operator operations, not part
-of the offline setup. The existing [D2 provisioning tool](../supabase/scripts/provision-d2-devices.mjs)
-supports `node supabase/scripts/provision-d2-devices.mjs provision`,
-`node supabase/scripts/provision-d2-devices.mjs resume`, and
-`node supabase/scripts/provision-d2-devices.mjs pair`; it requires the
-approved development `SUPABASE_URL`, and
-`provision`/`resume` also require a server-side `SUPABASE_SECRET_KEY` (or the
-legacy `SUPABASE_SERVICE_ROLE_KEY`) supplied privately by the coordinator.
-The tool stores device credentials and pairing payloads in its private
-directory. Do not record the values or path here, add a second provisioner,
-or run these remote operations during local setup. Pairing uses a short-lived,
-one-use challenge and grants only the current phone installation's device
-membership. The phone stores its protected anonymous installation session,
-not the feeder's reusable machine credential.
+The phone establishes its own anonymous installation session. The server verifies the login and records that installation’s membership. The Raspberry Pi uses a separate machine credential for sync and wait. No pairing control or code display is required. Never copy machine credentials or server keys into the app.
 
-For a lost phone, revoke that installation's membership, or all memberships
-if its identity is unknown, then recover through approved maintenance and
-re-pair. This revokes phone access only; it does not rotate the feeder's
-machine credential. The provisioner sets `p_allow_rotation=false` and refuses
-to replace a missing saved credential, so machine credential rotation needs
-the service-only maintenance path and explicit review; no public rotation UI
-is implemented. The physical trigger, pairing presentation, device
-credential storage, and prototype recovery process remain unverified.
-
-### Permanent feeder identity QR
-
-Each feeder has one permanent, printable, public QR. Its text is
-`{"protocol_major":2,"purpose":"device_identity","device_id":"<uuid>"}` and
-nothing else; the app rejects any other key, version, purpose or link. It is
-derived from `device_id` alone, so restarts, `resume`, phone replacement and
-machine-credential rotation never change it. A new identity exists only when
-the feeder itself is replaced or factory-reset and re-provisioned under a new
-`device_id`; routine startup never creates one. Anyone who holds the printed QR
-learns the feeder id and nothing more: it cannot read, configure or feed.
-
-`node supabase/scripts/provision-d2-devices.mjs identity` writes the public
-`identity-<device_id>.json` (id, short label and `qr_payload`) and the
-printable `identity-<device_id>.svg` for the provisioned simulator feeders;
-print the SVG with the label. Run `npm ci` once at the repo root before
-`identity` or `node supabase/scripts/check-d2-provisioning-recovery.mjs`, which
-checks that the SVG is byte-identical per feeder (only the `qrcode` dev
-dependency; the app does not use it). The other provisioning commands need no
-root install.
-
-Scanning it in the app:
-
-- This phone is already authorized: the app opens that feeder.
-- A new or additional phone, or one whose access was revoked: the app fills in
-  the device id and asks for a challenge ID and pairing secret from a fresh
-  pairing window. The identity QR never pairs by itself. A phone cannot fetch a
-  window from the id; the operator opens one (`pair`) and hands over the
-  temporary QR or code, which expires in five minutes and works once.
-- Expired, used or wrong challenge: open a new window and try again.
-
-Lost phone, simulator procedure (service key supplied privately by the
-operator, never in chat or Git):
-
-1. `node supabase/scripts/provision-d2-devices.mjs revoke <device_id> <installation_id>`
-   ends only that installation's access. Other phones, schedules and history
-   stay. Find the installation id in `device_access` for that feeder.
-2. `node supabase/scripts/provision-d2-devices.mjs pair` opens a fresh window;
-   the new phone installs, scans the identity QR and enters or scans the
-   temporary details. App-storage loss or reinstall is the same: a new
-   installation must pair, an old phone session is never restored.
-3. If every phone is lost, only this operator path works; the printed QR alone
-   is not enough. The real feeder's physical or admin path for opening a
-   window is not built or approved; ART-48 must demonstrate it before field use.
-
-The v2 schema is in [supabase/migrations](../supabase/migrations/) and its
-access model is summarized in [supabase/README.md](../supabase/README.md):
-installation membership scopes reads through RLS, installation clients have
-read grants only, server routes validate installation access and device
-identity, and device credentials and pairing state stay in the private
-schema. The D2-D5 app/API and simulator work does not update firmware,
-establish physical pairing, or authorize production.
+See [device setup and recovery](DEVICE-LOGIN.md) for password rotation, membership revocation and simulator journals. Follow [hardware acceptance](hardware-handoff/ACCEPTANCE.md) to verify sign-in separately from actual device contact. Reinstalling requires a fresh login. Removing a feeder from one phone leaves applied schedules intact.
 
 ## Contract changes and evidence owners
 
@@ -249,7 +161,7 @@ them and under separate authorization.
 
 | Delivery | Integrated source | Recorded integration evidence |
 | --- | --- | --- |
-| D2, PRs [#8](https://github.com/kin2001/AquaFeedPro/pull/8) and [#9](https://github.com/kin2001/AquaFeedPro/pull/9) | 2777b214e46b899d376b663e31205f8d5de25cbc | Device access, secure installation session, pairing APIs, simulator provisioning |
+| D2, PRs [#8](https://github.com/kin2001/AquaFeedPro/pull/8) and [#9](https://github.com/kin2001/AquaFeedPro/pull/9) | 2777b214e46b899d376b663e31205f8d5de25cbc | Device access, secure installation session, original access APIs (superseded by PR #97), simulator provisioning |
 | D3, PR [#10](https://github.com/kin2001/AquaFeedPro/pull/10) | a72e67346f8e5373ed4be06ad39775ddbf0c51e7 | Manual feed, durable command and simulator paths |
 | D4, PR [#11](https://github.com/kin2001/AquaFeedPro/pull/11) | 7932d093255cddda66b59f0f3cf0a8f58e3fc5ab | Per-nozzle schedules and device configuration |
 | D5, PR [#12](https://github.com/kin2001/AquaFeedPro/pull/12) | b80d35a9eac4850e7f7da946b7d737a120070c84 | Live monitoring, retention diagnostics, applied monitoring settings |
@@ -305,7 +217,7 @@ Do not reuse simulator limits as hardware limits. Required hardware review
 roles are not assigned by this handoff: mechanical/device and
 calibration/metrology for weighed catches and safe stops; firmware/electrical
 for watchdog and clock; sensor/instrumentation for DO; and device
-security/firmware with backend/security review for pairing and recovery.
+security/firmware with backend/security review for sign-in and recovery.
 Biological DO thresholds or feed interlocks also need a product/domain
 decision.
 
@@ -315,7 +227,7 @@ All items below are deferred; none passed as part of this source handoff.
 
 - **Physical Android smoke:** install the coordinator's reviewed APK on an
   owner-controlled Android phone; verify package/version and source/build
-  provenance, launch, all four tabs, development fixture pairing/removal,
+  provenance, launch, all four tabs, development fixture sign-in/removal,
   camera-denial fallback, offline/error states, Android Back, and safe areas.
 - **Accessibility and branding:** check screen-reader names/status, text
   scaling, focus order, contrast, app icon, splash, and permission prompts

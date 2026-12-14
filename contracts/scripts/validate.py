@@ -223,7 +223,7 @@ def check_openapi(schema: dict, openapi_path: Path) -> None:
     assert openapi["security"] == [], "each route must declare its own caller credential"
     paths = openapi["paths"]
     expected = {
-        "/app-api/v2/pair": ("post", "InstallationJwt", "PairRequest", {"201": "PairResponse"}),
+        "/app-api/v2/login": ("post", "InstallationJwt", "LoginRequest", {"201": "LoginResponse"}),
         "/app-api/v2/devices/{id}/feed": ("post", "InstallationJwt", "ManualFeedRequest", {"200": "CommandStatusResponse", "202": "CommandAcceptedResponse"}),
         "/app-api/v2/devices/{id}/feed-recovery/no-admission": ("post", "InstallationJwt", "ManualFeedRequest", {"200": "ManualFeedRecoveryResponse"}),
         "/app-api/v2/devices/{id}/commands/{commandId}": ("get", "InstallationJwt", None, {"200": "CommandStatusResponse"}),
@@ -244,7 +244,6 @@ def check_openapi(schema: dict, openapi_path: Path) -> None:
         "/app-api/v2/devices/{id}/access": ("delete", "InstallationJwt", None, {"200": "AccessRevokedResponse"}),
         "/device-api/v2/sync": ("post", "DeviceCredential", "DeviceSyncRequest", {"200": "DeviceSyncResponse"}),
         "/device-api/v2/wait": ("post", "DeviceCredential", "DeviceWaitRequest", {"200": "DeviceWaitResponse"}),
-        "/device-api/v2/pairing-window": ("post", "DeviceCredential", "PairingWindowRequest", {"201": "PairingWindowResponse"}),
     }
     assert set(paths) == set(expected), "OpenAPI must contain existing paths and two contract-only monitoring paths"
     definitions = schema["$defs"]

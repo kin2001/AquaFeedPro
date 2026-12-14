@@ -532,8 +532,8 @@ export default function ScheduleScreen() {
         <EmptyState
           icon="calendar-clock"
           title="Select a feeder"
-          description="Pair then select a feeder to view its schedules."
-          action="Pair feeder"
+          description="Connect a feeder to view its schedules."
+          action="Connect feeder"
           href="/devices/add"
         />
       ) : null}

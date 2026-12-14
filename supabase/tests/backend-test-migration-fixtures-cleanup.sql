@@ -15,7 +15,7 @@ declare
     'public.device_telemetry','public.device_metric_observations','public.device_metric_current',
     'public.device_resource_versions','public.feed_sequences','public.feed_sequence_targets','public.feed_steps',
     'public.scheduled_occurrences','public.device_events','public.device_execution_reservations','public.alert_events',
-    'private.pairing_challenges','private.security_audit_events','private.device_alert_state',
+    'private.device_logins','private.security_audit_events','private.device_alert_state',
     'private.installation_alert_event_state','private.installation_alert_bulk_state','private.alert_push_deliveries'];
   relation text;
   has_evidence boolean;

@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## December 14, 2026 — device sign-in (PR #97)
+
+The mobile app now uses POST `/app-api/v2/login` with an installation JWT, device name and password. The former pairing and pairing-window routes are retired. Older clients cannot add new feeders. Existing memberships and the protocol-major-2 controller sync and wait routes remain in place.
+
 ## T07 local activation — 2026-11-14 (2.8.0 wire unchanged)
 
 - Implemented the protected metric snapshot and reporting configuration/ACK flow locally. Strict opt-in, verified capability, CAS, original-request replay and exact applied revision/value remain mandatory. Frozen schema and existing fixtures are unchanged; new fixtures supplement them.

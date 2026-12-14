@@ -4,9 +4,8 @@ import os from "node:os";
 import path from "node:path";
 
 import {
-  deviceIdentity,
+  configureLogins,
   ensureResumeCredentials,
-  identityQrSvg,
 } from "./provision-d2-devices.mjs";
 
 const deviceIds = [
@@ -38,25 +37,39 @@ try {
     firstCredential,
   );
 
-  // The public identity is the same bytes before and after resume, never holds a
-  // credential, and matches the shape the phone parser accepts.
-  const identity = deviceIdentity(deviceIds[0]);
-  assert.deepEqual(deviceIdentity(deviceIds[0]), identity);
-  assert.equal(
-    identity.qr_payload,
-    `{"protocol_major":2,"purpose":"device_identity","device_id":"${deviceIds[0]}"}`,
-  );
-  assert.equal(identity.label, "…222222");
-  for (const { credential } of resumed)
-    assert.equal(JSON.stringify(identity).includes(credential), false);
-  // Same feeder, same printed QR, byte for byte.
-  const svg = await identityQrSvg(identity.qr_payload);
-  assert.match(svg, /^<svg /);
-  assert.equal(await identityQrSvg(identity.qr_payload), svg);
-  assert.notEqual(
-    await identityQrSvg(deviceIdentity(deviceIds[1]).qr_payload),
-    svg,
-  );
+  const calls = [];
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url, init) => {
+      assert.equal(url, "https://example.invalid/rest/v1/rpc/set_device_login");
+      const body = JSON.parse(init.body);
+      assert.match(body.p_verifier_hex, /^[0-9a-f]{64}$/);
+      assert.equal("password" in body, false);
+      calls.push(body);
+      return Response.json(true);
+    };
+    const configure = (name) =>
+      configureLogins("https://example.invalid", "fixture", privateDir, name);
+    await configure();
+    await configure();
+    assert.deepEqual(calls.slice(0, 2), calls.slice(2));
+    assert.deepEqual(
+      calls.slice(0, 2).map((c) => c.p_device_id),
+      deviceIds,
+    );
+    const login = async (name) =>
+      JSON.parse(await readFile(path.join(privateDir, name + ".json"), "utf8"));
+    const first = await login("AquaFeed-001");
+    const second = await login("AquaFeed-002");
+    assert.notEqual(first.password, second.password);
+    assert.match(first.password, /^[A-Za-z0-9_-]{24}$/);
+    await configure("AquaFeed-001");
+    assert.equal(calls.at(-1).p_rotate, true);
+    assert.notEqual((await login("AquaFeed-001")).password, first.password);
+    assert.deepEqual(await login("AquaFeed-002"), second);
+  } finally {
+    globalThis.fetch = original;
+  }
 
   await writeFile(
     path.join(privateDir, `device-${deviceIds[0]}.provisioned.json`),
