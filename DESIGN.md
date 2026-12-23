@@ -6,11 +6,13 @@ Product revision: October 2, 2026 — two sequential nozzles with independent do
 
 Visual revision: October 12, 2026 — Mono Ink replaces Graphite Bento. Behaviour sections 3–9 are unchanged.
 
+Visual revision: December 23, 2026 — Mono Ink, second edition (owner request). Same black, white and grey, now with one black panel per screen, softer shapes, status colours and more motion. Section 2 is current; where a wireframe in sections 3–9 shows an older layout, the app is the reference. Behaviour is unchanged.
+
 ## 1. Purpose and scope
 
 AquaFeed Pro is a phone-first application for monitoring dissolved oxygen (DO), monitoring remaining feed, managing multiple feeding schedules, issuing confirmed manual feeding commands, reviewing feeding history, and pairing or removing feeder devices.
 
-The approved visual direction is **Mono Ink**: ink on paper, one near-black and four greys, hierarchy from type and spacing, one black block per screen for its main action. The pixel reference is docs/design/mono-ink/.
+The approved visual direction is **Mono Ink**: ink on paper, one near-black and four greys, hierarchy from type and spacing, one black panel per screen for its most important fact. The black comes from the logo. docs/design/mono-ink/ shows the first edition.
 
 The four main destinations are **Home**, **Schedule**, **History**, and **Device**. Authentication is device-based pairing; no user account or registration screen is included.
 
@@ -31,33 +33,38 @@ This document specifies the approved design, not an assertion that the firmware 
 
 | Token | Value | Purpose |
 | --- | --- | --- |
-| `background` | `#FAFAFA` | Page background |
+| `background` | `#F4F4F5` | Page and sheet background |
 | `surface` | `#FFFFFF` | Cards, sheets, inputs, navigation |
-| `surface-muted` | `#F4F4F5` | Segmented track, icon wells, pills, info notices |
+| `surface-muted` | `#E9E9EC` | Segmented track, icon wells, pills, info notices |
 | `ink` | `#18181B` | Headings, readings, primary button, the black block |
 | `primary` | `#18181B` | Primary buttons and selected navigation |
 | `text` | `#18181B` | Default text |
 | `text-secondary` | `#52525B` | Supporting copy, units, all small text on muted surfaces |
-| `text-tertiary` | `#71717A` | Metadata, overlines, axis labels; never on muted surfaces |
-| `border` | `#E4E4E7` | Card borders and separators |
-| `control-border` | `#8A8A93` | Input boundaries, outline buttons, unchecked controls |
+| `text-tertiary` | `#66666E` | Metadata, overlines |
+| `border` | `#E4E4E7` | Separators and loading placeholders; cards have no border |
+| `control-border` | `#85858E` | Input boundaries, outline buttons, unchecked controls |
 | `on-ink` | `#FAFAFA` | Titles, labels and icons on the black block |
-| `on-ink-secondary` | `#A1A1AA` | Supporting copy on the black block |
+| `on-ink-secondary` | `#A9A9B2` | Supporting copy on the black block |
 | `progress-track` | `#E4E4E7` | Unfilled progress bars |
-| `chart-line` | `#18181B` | DO readings |
-| `chart-grid` | `#E4E4E7` | Graph grid |
+| `accent` / `accent-on-ink` | `#18181B` / `#F4F4F5` | Live data: oxygen line, feed pellets, day track |
+| `on-ink-line` | `rgba(250, 250, 250, 0.16)` | Graph grid and tracks on the black panel |
+| `good` / `good-soft` | `#17733F` / `#E3F3E8` | Completed, online, within limits |
+| `warn` / `warn-soft` | `#945200` / `#FCEFD6` | Needs attention, low feed, outside limits |
+| `danger` / `danger-soft` | `#B42D26` / `#FBE7E5` | Failed, errors, unread badge |
 | `disabled-background` | `#E4E4E7` | Disabled buttons |
-| `disabled-text` | `#71717A` | Disabled labels |
+| `disabled-text` | `#606068` | Disabled labels |
 | `inverse-disabled-background` | `#52525B` | Disabled button on the black block |
-| `scrim` | `rgba(24, 24, 27, 0.4)` | Behind sheets |
+| `scrim` | `rgba(24, 24, 27, 0.45)` | Behind sheets |
+
+Colour means status and nothing else. Do not tint backgrounds, cards or controls.
 
 Primary buttons use `primary` backgrounds and `on-ink` labels. Secondary buttons use white backgrounds, dark labels, and visible borders. Text actions use dark text. Inverse buttons sit on the black block: white background, dark label.
 
-Warnings, failures, and connection states remain monochrome. Every status uses a readable label and an appropriate icon. Never communicate status only through a dot or a shade of gray.
+Every status uses a readable label and an appropriate icon; its colour is an addition, never the only signal.
 
 Examples: check-circle + Completed; clock + Pending; alert-triangle + Low feed; circle-x + Failed; wifi-off + Offline.
 
-Avoid gradients, glass effects, colour hues, and shadows. Use cards for meaningful groups rather than placing every label in a separate box; hierarchy comes from type and spacing.
+Avoid glass effects, decorative colour and shadows. The only gradient is the grey fade under the oxygen line; the only shadow is under the floating dock. Use cards for meaningful groups rather than placing every label in a separate box; hierarchy comes from type and spacing.
 
 ### Typography
 
@@ -69,9 +76,9 @@ font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 
 | Token | Size / line height | Weight | Other | Color |
 | --- | --- | --- | --- | --- |
-| `display` | 56 / 60 px | 600 | letter spacing −1, tabular numerals | `ink` |
-| `pageTitle` | 28 / 34 px | 600 | — | `ink` |
-| `reading` | 32 / 40 px | 600 | tabular numerals | `ink` |
+| `display` | 64 / 68 px | 600 | letter spacing −2.5, tabular numerals | `ink` |
+| `pageTitle` | 32 / 38 px | 600 | letter spacing −0.9 | `ink` |
+| `reading` | 32 / 40 px | 600 | letter spacing −0.8, tabular numerals | `ink` |
 | `title` | 20 / 28 px | 600 | tabular numerals | `ink` |
 | `cardTitle` | 16 / 24 px | 600 | — | `ink` |
 | `listTitle` | 16 / 24 px | 500 | — | `ink` |
@@ -84,7 +91,7 @@ font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 | `overline` | 12 / 16 px | 600 | uppercase, letter spacing +0.8 | `text-tertiary` |
 | `pill` | 12 / 16 px | 600 | — | `ink` |
 
-`display` is for the DO reading only; `reading` is for tile numbers; `title` is for schedule times and sheet titles; `label` is for persistent input labels.
+`display` is for the DO reading only; `reading` is for tile numbers and, at 28 / 36 px, schedule times; `title` is for sheet titles; `label` is for persistent input labels.
 
 Use tabular numerals for readings, percentages, times, and quantities. Units are smaller than readings but remain clearly visible. Example: a large `5.8` followed by `mg/L`.
 
@@ -120,15 +127,23 @@ Pair unfamiliar icons with visible text. Icon-only controls require accessible n
 | Phone page padding | 20px |
 | Card gap | 12px |
 | Card padding | 16px |
-| Card radius | 16px |
-| Button and input radius | 12px |
-| Pill radius | 999px |
-| Bottom-sheet top radius | 24px |
+| Card radius | 24px |
+| Input radius | 16px |
+| Button and pill radius | 999px |
+| Bottom-sheet top radius | 32px |
 | Standard button height | 48px |
 | Compact button height | 40px |
 | Minimum interactive target | 48 × 48px |
 | Input height | At least 48px |
-| Card border | 1px solid `border` |
+| Card border | None; white cards sit on the grey page or sheet |
+
+Reusable data pictures, each with its real value in text and in its accessibility label:
+
+- **Oxygen panel:** the line runs off the panel's left edge with a fade below it. The pulsing dot and rising bubbles appear only while the newest reading is fresh and valid. Missing readings stay gaps.
+- **Feed hopper:** 50 pellets, 2% each, filling from the bottom; amber with a "Low feed" label under the applied threshold.
+- **Day track:** today's enabled feeding times on a midnight-to-midnight line. A filled mark means the time has passed, not that feed was dispensed.
+
+The opening uses the logo itself, traced into `launch-intro.tsx`. If the logo changes, update the splash image and those shapes together.
 
 Cards grow with their content. Do not use fixed card heights that clip enlarged text. Inputs need persistent labels rather than placeholder-only labels.
 

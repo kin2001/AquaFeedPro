@@ -17,7 +17,14 @@ import {
 } from "react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 
-import { IconButton, Button, ListRow, Notice, Sheet } from "./bento-kit";
+import {
+  BentoCard,
+  Button,
+  IconButton,
+  ListRow,
+  Notice,
+  Sheet,
+} from "./bento-kit";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useDeviceAccess } from "@/lib/device-access";
 import { errorText } from "@/lib/error-text";
@@ -167,10 +174,16 @@ export function FeederContext({
                 <Lucide
                   name={online ? "wifi" : "wifi-off"}
                   size={IconSize.small}
-                  color={Colors.light.textSecondary}
+                  color={online ? Colors.light.good : Colors.light.textTertiary}
                   aria-hidden
                 />
               ) : null}
+              <Lucide
+                name="chevron-down"
+                size={IconSize.small}
+                color={Colors.light.textSecondary}
+                aria-hidden
+              />
             </View>
             <Text style={Typography.metadata}>
               {device
@@ -184,11 +197,6 @@ export function FeederContext({
                 : "No feeder selected"}
             </Text>
           </View>
-          <Lucide
-            name="chevron-down"
-            size={16}
-            color={Colors.light.textSecondary}
-          />
         </MotionPressable>
         {action}
       </View>
@@ -201,30 +209,40 @@ export function FeederContext({
         {error?.scope === scope ? (
           <Notice tone="error">{error.message}</Notice>
         ) : null}
-        {access.devices.map((item) => (
-          <ListRow
-            key={item.deviceId}
-            title={item.alias?.trim() || item.model}
-            lines={[
-              [item.location, item.model, item.isSimulated ? "Simulator" : null]
-                .filter(Boolean)
-                .join(" · "),
-              `ID …${item.deviceId.slice(-6)} · ${item.contactFreshness === "fresh" ? "Recent authenticated contact" : item.contactFreshness === "stale" ? "No recent authenticated contact" : "Contact unavailable"}`,
-            ]}
-            meta={
-              item.deviceId === access.selectedDeviceId ? "Selected" : undefined
-            }
-            disabled={selecting}
-            onPress={() => {
-              void select(item.deviceId);
-            }}
-          />
-        ))}
-        {!access.devices.length ? (
+        {access.devices.length ? (
+          <BentoCard flush>
+            {access.devices.map((item, index) => (
+              <ListRow
+                key={item.deviceId}
+                divider={index > 0}
+                title={item.alias?.trim() || item.model}
+                lines={[
+                  [
+                    item.location,
+                    item.model,
+                    item.isSimulated ? "Simulator" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                  `ID …${item.deviceId.slice(-6)} · ${item.contactFreshness === "fresh" ? "Recent authenticated contact" : item.contactFreshness === "stale" ? "No recent authenticated contact" : "Contact unavailable"}`,
+                ]}
+                meta={
+                  item.deviceId === access.selectedDeviceId
+                    ? "Selected"
+                    : undefined
+                }
+                disabled={selecting}
+                onPress={() => {
+                  void select(item.deviceId);
+                }}
+              />
+            ))}
+          </BentoCard>
+        ) : (
           <Text style={Typography.supporting}>
             Connect a feeder to get started.
           </Text>
-        ) : null}
+        )}
         <Button
           variant="secondary"
           onPress={() => {
@@ -295,6 +313,7 @@ export function AppPage({
         contentContainerStyle={[
           styles.scrollContent,
           {
+            paddingTop: tab ? Spacing.three : Spacing.four,
             paddingBottom:
               Spacing.four + (tab ? dockClearance : 0) + (floating ? 72 : 0),
           },
@@ -398,9 +417,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: Spacing.page,
     paddingVertical: Spacing.two,
-    backgroundColor: Colors.light.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
   },
   headerInner: { width: "100%", maxWidth: MaxContentWidth },
   scroll: { flex: 1 },
@@ -408,7 +424,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: "center",
     paddingHorizontal: Spacing.page,
-    paddingVertical: Spacing.four,
   },
   floatingLayer: {
     position: "absolute",

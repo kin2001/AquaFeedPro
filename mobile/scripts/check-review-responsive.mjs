@@ -325,7 +325,7 @@ const routes = Object.fromEntries(
 function RouteFixture() {
   const filter = { from: "", to: "", source: "all", status: "all" };
   routeStates = {
-    index: ["1h", 0, false, null, 0, 0, home],
+    index: ["1h", 0, null, 0, 0, home],
     schedule: [
       configuration,
       null,
@@ -378,7 +378,7 @@ function html() {
 // Direct execution of sizing values is supplemented by browser geometry below.
 assert.equal(MaxContentWidth, 760);
 assert.ok(
-  Typography.display.fontSize <= 56,
+  Typography.display.fontSize <= 64,
   "Telemetry must not exceed approved display role",
 );
 const browserModule = process.env.PLAYWRIGHT_MODULE;
@@ -460,13 +460,15 @@ if (browserModule) {
           "Tablet content stays constrained",
         );
         assert.equal(result.cards.length, 5);
-        const paired = width >= 768 || (fontScale === 1 && width >= 390);
+        // Two summary cards share a row while each still fits its label.
+        const paired =
+          width >= 768 || 2 * (32 + 108 * fontScale) + 12 <= width - 40;
         assert.equal(
           result.cards[0].top === result.cards[1].top,
           paired,
           `${width}/${fontScale}: summary reflow`,
         );
-        if (fontScale === 1 && width >= 390)
+        if (fontScale === 1 && width >= 360)
           assert.ok(
             result.cards[1].texts[0].height <= 21,
             "Normal-width summary label stays whole",

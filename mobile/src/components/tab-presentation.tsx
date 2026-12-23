@@ -5,7 +5,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Colors } from "@/constants/theme";
+import { Colors, Radii, Spacing } from "@/constants/theme";
 import { useSkeletonPulse } from "./motion";
 import Animated, {
   useAnimatedStyle,
@@ -78,11 +78,13 @@ function SceneSkeleton({ live, slot }: { live: boolean; slot: number }) {
     >
       {slot === 0 ? (
         <>
-          <Ph opacity={opacity} style={styles.skeletonHeader} />
-          <Ph opacity={opacity} style={styles.skeletonDo} />
-          <Ph opacity={opacity} style={styles.skeletonPanel} />
+          <Ph opacity={opacity} style={styles.skeletonTitle} />
+          <Ph opacity={opacity} style={styles.skeletonHero} />
+          <View style={styles.skeletonRow}>
+            <Ph opacity={opacity} style={styles.skeletonHalf} />
+            <Ph opacity={opacity} style={styles.skeletonHalf} />
+          </View>
           <Ph opacity={opacity} style={styles.skeletonButton} />
-          <Ph opacity={opacity} style={styles.skeletonRowItem} />
         </>
       ) : slot === 2 ? (
         <>
@@ -128,10 +130,11 @@ export function TabScene({
   const [retained, setRetained] = useState(loaded || isFocused || previewed);
   if (!retained && (loaded || isFocused || previewed)) setRetained(true);
   const style = useAnimatedStyle(() => {
-    const position = scrub?.position.value ?? index;
+    const offset = index - (scrub?.position.value ?? index);
+    const away = Math.min(1, Math.abs(offset));
     return {
-      transform: [{ translateX: (index - position) * width }],
-      opacity: Math.abs(index - position) <= 1.01 ? 1 : 0,
+      transform: [{ translateX: offset * width }, { scale: 1 - 0.06 * away }],
+      opacity: Math.abs(offset) <= 1.01 ? 1 - 0.5 * away : 0,
     };
   }, [scrub, index, width]);
   if (!retained && !loaded && !isFocused && !previewed) return null;
@@ -154,62 +157,45 @@ export function TabScene({
 const styles = StyleSheet.create({
   skeletonCover: {
     backgroundColor: Colors.light.background,
-    padding: 16,
-    gap: 12,
+    paddingHorizontal: Spacing.page,
+    paddingTop: Spacing.four,
+    gap: Spacing.cardGap,
   },
   skeletonTitle: {
     width: "40%",
-    height: 20,
-    borderRadius: 6,
+    height: 32,
+    marginBottom: Spacing.three,
+    borderRadius: Radii.segment,
+    backgroundColor: Colors.light.border,
+  },
+  skeletonHero: {
+    height: 356,
+    borderRadius: Radii.card,
     backgroundColor: Colors.light.border,
   },
   skeletonCard: {
-    height: 148,
-    borderRadius: 14,
-    backgroundColor: Colors.light.border,
-  },
-  skeletonShort: {
-    height: 112,
-  },
-  skeletonHero: {
-    height: 248,
-    borderRadius: 14,
-    backgroundColor: Colors.light.border,
-  },
-  skeletonHeader: {
-    height: 30,
-    width: "55%",
-    borderRadius: 6,
-    backgroundColor: Colors.light.border,
-  },
-  skeletonDo: {
-    height: 268,
-    borderRadius: 14,
-    backgroundColor: Colors.light.border,
-  },
-  skeletonPanel: {
-    height: 190,
-    borderRadius: 14,
+    height: 172,
+    borderRadius: Radii.card,
     backgroundColor: Colors.light.border,
   },
   skeletonButton: {
-    height: 48,
-    borderRadius: 12,
+    height: 52,
+    borderRadius: Radii.pill,
     backgroundColor: Colors.light.border,
   },
   skeletonRow: {
     flexDirection: "row",
-    gap: 12,
+    gap: Spacing.cardGap,
   },
   skeletonHalf: {
     flex: 1,
-    height: 118,
-    borderRadius: 14,
+    height: 148,
+    borderRadius: Radii.card,
     backgroundColor: Colors.light.border,
   },
   skeletonRowItem: {
-    height: 64,
-    borderRadius: 12,
+    height: 104,
+    borderRadius: Radii.card,
     backgroundColor: Colors.light.border,
   },
 });

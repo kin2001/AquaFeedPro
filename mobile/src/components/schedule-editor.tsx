@@ -859,6 +859,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  repeatCheckboxChecked: { backgroundColor: Colors.light.ink },
+  repeatCheckboxChecked: { backgroundColor: Colors.light.primary },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
 });

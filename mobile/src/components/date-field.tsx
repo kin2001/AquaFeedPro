@@ -113,7 +113,7 @@ export function DateField({
           }
           minimumDate={calendarDate(minimum ?? "")}
           maximumDate={calendarDate(maximum ?? "")}
-          accentColor={Colors.light.ink}
+          accentColor={Colors.light.primary}
           onChange={(event, date) => {
             setOpen(false);
             if (event.type === "set" && date) onChange(calendarDateValue(date));

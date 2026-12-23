@@ -197,6 +197,7 @@ export default function FeedingDetailsScreen() {
             <ListRow
               align="center"
               icon={statusIcons[statusKind(record.status)]}
+              iconStatus={statusKind(record.status)}
               title={statusText(record.status)}
               meta={
                 record.source === "manual"

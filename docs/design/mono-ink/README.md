@@ -3,6 +3,9 @@
 This folder is the visual source of truth for the mobile app redesign tracked in Linear
 ART-56 and its sub-issues. Every screen issue names one file here. Match it exactly.
 
+> First edition. The app moved on with the December 23, 2026 revision; see `DESIGN.md` section 2
+> for current colours, sizes and components.
+
 Exported October 12, 2026 from the owner's Claude Design canvas
 (<https://claude.ai/artifact/WnqsgsnHGkZY7fvLuEBAyx>, version `1791793011-1a2b`).
 The only edits made to the export: image URLs point at `assets/`, links point at the

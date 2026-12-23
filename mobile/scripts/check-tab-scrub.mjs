@@ -22,7 +22,7 @@ if (existsSync(path))
                 useWindowDimensions: () => ({ width: 375 }),
               }
             : name === "@/constants/theme"
-              ? { Colors: { light: {} } }
+              ? { Colors: { light: {} }, Radii: {}, Spacing: {} }
               : {},
     },
   );

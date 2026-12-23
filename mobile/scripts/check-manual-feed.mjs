@@ -1350,8 +1350,13 @@ vm.runInNewContext(
           Toggle: "Toggle",
           IconButton: "IconButton",
         },
+        "@/components/day-track": { DayTrack: "DayTrack" },
         "@/components/feed-status": { displayTime: (time) => time },
-        "@/constants/theme": { Colors: { light: {} }, Typography: {} },
+        "@/constants/theme": {
+          Colors: { light: {} },
+          Spacing: {},
+          Typography: {},
+        },
         "@/lib/device-access": { useDeviceAccess: () => uiAccess },
         "@/lib/device-updates": { useDeviceUpdates: () => null },
         "@/lib/device-access-state": {

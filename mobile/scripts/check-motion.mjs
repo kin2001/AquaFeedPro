@@ -103,6 +103,7 @@ const native = {
     timing: animation,
     spring: (value, config) => animation(value, { ...config, spring: true }),
     sequence: (steps) => ({ steps }),
+    parallel: (steps) => animation(null, { parallel: steps }),
     loop: (sequence) => animation(null, { loop: sequence }),
     multiply: (...values) => values,
     add: (...values) => values,
@@ -127,7 +128,11 @@ const native = {
     },
   },
   Easing: {
+    in: (value) => value,
     out: (value) => value,
+    back: () => "back",
+    linear: "linear",
+    quad: "quad",
     cubic: "cubic",
     bezier: (...values) => values.join(","),
   },
@@ -695,6 +700,80 @@ assert.equal(
   "reduced motion cancels an active loading loop",
 );
 pulse.unmount();
+
+reduced = false;
+const live = harness(() => motion.useMotionLoop(2400));
+live.render();
+const liveLoop = animations.at(-1);
+assert.equal(liveLoop.config.loop.config.duration, 2400);
+reduced = true;
+assert.equal(live.render().value, 0, "reduced motion rests the live marker");
+assert.equal(liveLoop.stopped, true, "reduced motion stops the live loop");
+live.unmount();
+
+// The opening covers the app until the logo has played and the app is ready.
+{
+  let splashHidden = 0;
+  const { LaunchIntro } = load("../src/components/launch-intro.tsx", {
+    "./motion": motion,
+    "@/constants/theme": theme,
+    "expo-splash-screen": { hideAsync: async () => splashHidden++ },
+    "expo-status-bar": { StatusBar: "status-bar" },
+    "react-native-svg": { default: "svg", Path: "path" },
+  });
+  const open = (ready) => {
+    const props = { ready, onStage: (stage) => stages.push(stage) };
+    const stages = [];
+    const screen = harness(() => LaunchIntro(props));
+    const waiting = () =>
+      nodes(screen.render(), "text").some(
+        (node) =>
+          node.props.children === "Restoring this installation securely.",
+      );
+    return { props, stages, screen, waiting };
+  };
+
+  reduced = false;
+  const quick = open(true);
+  quick.screen.render();
+  const logo = animations.at(-1);
+  assert.equal(splashHidden, 1, "the native splash hands over once");
+  assert.deepEqual(quick.stages, [], "a ready app still lets the logo play");
+  logo.finish();
+  quick.screen.render();
+  const grow = animations.at(-1);
+  assert.deepEqual(quick.stages, [], "the app stays covered while it grows");
+  grow.finish();
+  assert.deepEqual(quick.stages, ["revealing"]);
+  animations.at(-1).finish();
+  assert.deepEqual(quick.stages, ["revealing", "open"]);
+  quick.screen.unmount();
+
+  const slow = open(false);
+  slow.screen.render();
+  assert.equal(slow.waiting(), false, "no status while the logo plays");
+  const slowLogo = animations.at(-1);
+  slowLogo.finish();
+  assert.equal(slow.waiting(), true, "a slow start says what it waits for");
+  assert.equal(animations.at(-1), slowLogo, "it never reveals an unready app");
+  slow.props.ready = true;
+  assert.equal(slow.waiting(), false);
+  assert.notEqual(animations.at(-1), slowLogo, "it leaves once ready");
+  slow.screen.unmount();
+
+  reduced = true;
+  const before = animations.length;
+  const still = open(true);
+  still.screen.render();
+  assert.deepEqual(still.stages, ["open"], "reduced motion opens at once");
+  assert.equal(animations.length, before, "reduced motion plays nothing");
+  still.screen.unmount();
+
+  reduced = false;
+  const held = motion.MotionPause({ paused: true, children: null });
+  assert.equal(held.props.value, true, "covered screens hold their entrances");
+  assert.equal(held.props.children.props.value.active, false);
+}
 
 reduced = false;
 let route = "/";
@@ -1307,7 +1386,7 @@ const button = harness(() =>
 let renderedButton = button.render();
 assert.equal(
   renderedButton.type,
-  "pressable",
+  "animated-pressable",
   "the hit target stays a stable native Pressable",
 );
 renderedButton.props.onPressIn({});

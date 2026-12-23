@@ -17,6 +17,7 @@ import Reanimated, {
   runOnJS,
   useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
@@ -70,24 +71,37 @@ function DockForeground({
   label: string;
 }) {
   const scrub = useContext(TabScrubContext);
-  const foregroundStyle = useAnimatedStyle(
-    () => ({
-      opacity: Math.max(
+  const near = useDerivedValue(
+    () =>
+      Math.max(
         0,
         1 -
           Math.abs(
             (scrub?.position.value ?? (selected ? index : -999)) - index,
           ),
       ),
-    }),
     [scrub, index, selected],
   );
+  const foregroundStyle = useAnimatedStyle(
+    () => ({ opacity: near.value }),
+    [near],
+  );
+  // The icon lifts as the selection reaches it, in step with the finger while scrubbing.
+  const liftStyle = useAnimatedStyle(
+    () => ({
+      transform: [
+        { translateY: -1.5 * near.value },
+        { scale: 1 + 0.08 * near.value },
+      ],
+    }),
+    [near],
+  );
   return (
-    <View
+    <Reanimated.View
       aria-hidden
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={styles.foreground}
+      style={[styles.foreground, liftStyle]}
     >
       <Lucide name={icon} size={21} color={Colors.light.textTertiary} />
       <Text style={styles.label}>{label}</Text>
@@ -100,7 +114,7 @@ function DockForeground({
           {label}
         </Text>
       </Reanimated.View>
-    </View>
+    </Reanimated.View>
   );
 }
 
@@ -536,13 +550,13 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.surface,
     ...Platform.select({
       ios: {
-        shadowColor: "#18181B",
+        shadowColor: Colors.light.primary,
         shadowOffset: { width: 0, height: 9 },
         shadowOpacity: 0.22,
         shadowRadius: 30,
       },
       android: { elevation: 12 },
-      default: { boxShadow: "0px 9px 30px rgba(24,24,27,0.11)" },
+      default: { boxShadow: "0px 10px 32px rgba(24,24,27,0.14)" },
     }),
   },
   track: { flexDirection: "row" },
@@ -551,7 +565,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     borderRadius: 20,
-    backgroundColor: Colors.light.ink,
+    backgroundColor: Colors.light.primary,
   },
   item: {
     flex: 1,
@@ -566,7 +580,7 @@ const styles = StyleSheet.create({
   foreground: { alignItems: "center", justifyContent: "center", gap: 3 },
   label: {
     fontFamily: InterFamilies.semibold,
-    fontSize: 10,
+    fontSize: 11,
     lineHeight: 14,
     color: Colors.light.textTertiary,
   },

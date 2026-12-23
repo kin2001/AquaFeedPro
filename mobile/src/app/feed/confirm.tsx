@@ -944,6 +944,11 @@ export default function FeedConfirmationScreen() {
                         ? "circle-dashed"
                         : statusIcons[statusKind(result.status)]
                     }
+                    iconStatus={
+                      result.status === "not_started"
+                        ? undefined
+                        : statusKind(result.status)
+                    }
                     title={`Nozzle ${result.nozzle_number} · ${resultStatus(result.status)}`}
                     lines={[
                       requested,

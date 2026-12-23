@@ -17,8 +17,13 @@ import {
   Skeleton,
   Toggle,
 } from "@/components/app-shell";
-import { displayTime } from "@/components/feed-status";
-import { Colors, Typography } from "@/constants/theme";
+import { DayTrack } from "@/components/day-track";
+import {
+  clockParts,
+  displayTime,
+  relativeDayLabel,
+} from "@/components/feed-status";
+import { Colors, Spacing, Typography } from "@/constants/theme";
 import { sameDeviceRequestScope } from "@/lib/device-access-state";
 import { useDeviceAccess } from "@/lib/device-access";
 import {
@@ -47,12 +52,12 @@ function scheduleDays(schedule: Schedule) {
     ? "Every day"
     : schedule.weekdays.map((day) => dayNames[day]).join(", ");
 }
-function nozzleText(schedule: Schedule) {
+function nozzleText(schedule: Pick<Schedule, "targets">) {
   return schedule.targets.length === 2
     ? "Both nozzles"
     : `Nozzle ${schedule.targets[0].nozzle_number}`;
 }
-function doseText(schedule: Schedule) {
+function doseText(schedule: Pick<Schedule, "targets">) {
   return schedule.targets
     .map(
       ({ nozzle_number, dose }) =>
@@ -454,6 +459,11 @@ export default function ScheduleScreen() {
   const attempt = configuration?.current_state;
   const hasNextNotice =
     !nextOccurrence && !!applied?.schedules.some((item) => item.enabled);
+  const nextAt = nextOccurrence ? new Date(nextOccurrence.at) : null;
+  const nextClock =
+    nextAt && nextOccurrence
+      ? clockParts(nextAt, nextOccurrence.timezone)
+      : null;
   const wrongZone = !!applied?.timezone && applied.timezone !== phoneZone;
   const recoveryTitle = pendingLocal
     ? "Save status uncertain"
@@ -555,9 +565,9 @@ export default function ScheduleScreen() {
       ) : null}
       {device && supported && !error && !configuration ? (
         <View style={styles.group}>
-          <Skeleton height={112} />
-          <Skeleton height={112} />
-          <Skeleton height={112} />
+          <Skeleton height={172} />
+          <Skeleton height={104} />
+          <Skeleton height={104} />
         </View>
       ) : null}
       {device && supported && configuration ? (
@@ -661,6 +671,36 @@ export default function ScheduleScreen() {
               Refresh
             </Button>
           </Sheet>
+          {applied && nextOccurrence && nextAt && nextClock ? (
+            <BentoCard tone="inverse" gap={0} revealKey={motionScope + ":next"}>
+              <Text accessibilityRole="header" style={styles.nextLabel}>
+                Next feeding
+              </Text>
+              <Text style={[Typography.reading, styles.nextTime]}>
+                {nextClock.time}
+                {nextClock.period ? (
+                  <Text style={styles.nextPeriod}>
+                    {" " + nextClock.period}
+                  </Text>
+                ) : null}
+              </Text>
+              <Text style={styles.nextDetail}>
+                {[
+                  relativeDayLabel(nextAt, nextOccurrence.timezone),
+                  nozzleText(nextOccurrence),
+                  doseText(nextOccurrence),
+                ].join(" · ")}
+              </Text>
+              <View style={styles.nextTrack}>
+                <DayTrack
+                  tone="dark"
+                  schedules={applied.schedules}
+                  timezone={applied.timezone}
+                  scope={motionScope}
+                />
+              </View>
+            </BentoCard>
+          ) : null}
           <View style={styles.section}>
             <SectionHeader title="Schedules" />
             {schedules.length === 0 ? (
@@ -689,8 +729,8 @@ export default function ScheduleScreen() {
                       <Text
                         accessibilityRole="header"
                         style={[
-                          Typography.title,
-                          { flexShrink: 1 },
+                          Typography.reading,
+                          styles.time,
                           !schedule.enabled && {
                             color: Colors.light.textSecondary,
                           },
@@ -698,37 +738,56 @@ export default function ScheduleScreen() {
                       >
                         {displayTime(schedule.local_time)}
                       </Text>
-                      <View style={styles.toggleSlot}>
-                        <Toggle
-                          value={schedule.enabled}
-                          busy={
-                            !pendingLocal &&
-                            !error &&
-                            (changedRows.some(
-                              (row) => row.schedule_id === schedule.schedule_id,
-                            ) ||
-                              ((busy || refreshing) &&
-                                localChange?.id === schedule.schedule_id))
-                          }
-                          disabled={
-                            locked ||
-                            (!schedule.enabled &&
-                              !reportingScheduleActionAllowed(
-                                applied?.timezone,
-                                "enable",
-                              ))
-                          }
-                          accessibilityHint={`Applied ${schedule.enabled ? "enabled" : "paused"}; requested ${requested ? (requested.schedules.find((row) => row.schedule_id === schedule.schedule_id)?.enabled === undefined ? "removed" : requested.schedules.find((row) => row.schedule_id === schedule.schedule_id)?.enabled ? "enabled" : "paused") : (busy || refreshing) && localChange?.id === schedule.schedule_id ? localChange.target : schedule.enabled ? "enabled" : "paused"}. Feeder time ${applied?.timezone ?? "unavailable"}.`}
-                          onValueChange={() =>
-                            void updateSchedule(schedule.schedule_id, "toggle")
-                          }
-                          accessibilityLabel={
-                            (schedule.enabled ? "Pause" : "Enable") +
-                            " " +
-                            nozzleText(schedule) +
-                            " schedule"
-                          }
-                        />
+                      <View style={styles.cardActions}>
+                        <View style={styles.toggleSlot}>
+                          <Toggle
+                            value={schedule.enabled}
+                            busy={
+                              !pendingLocal &&
+                              !error &&
+                              (changedRows.some(
+                                (row) =>
+                                  row.schedule_id === schedule.schedule_id,
+                              ) ||
+                                ((busy || refreshing) &&
+                                  localChange?.id === schedule.schedule_id))
+                            }
+                            disabled={
+                              locked ||
+                              (!schedule.enabled &&
+                                !reportingScheduleActionAllowed(
+                                  applied?.timezone,
+                                  "enable",
+                                ))
+                            }
+                            accessibilityHint={`Applied ${schedule.enabled ? "enabled" : "paused"}; requested ${requested ? (requested.schedules.find((row) => row.schedule_id === schedule.schedule_id)?.enabled === undefined ? "removed" : requested.schedules.find((row) => row.schedule_id === schedule.schedule_id)?.enabled ? "enabled" : "paused") : (busy || refreshing) && localChange?.id === schedule.schedule_id ? localChange.target : schedule.enabled ? "enabled" : "paused"}. Feeder time ${applied?.timezone ?? "unavailable"}.`}
+                            onValueChange={() =>
+                              void updateSchedule(
+                                schedule.schedule_id,
+                                "toggle",
+                              )
+                            }
+                            accessibilityLabel={
+                              (schedule.enabled ? "Pause" : "Enable") +
+                              " " +
+                              nozzleText(schedule) +
+                              " schedule"
+                            }
+                          />
+                        </View>
+                        <View style={styles.menuSlot}>
+                          <IconButton
+                            icon="ellipsis"
+                            disabled={locked}
+                            accessibilityLabel={
+                              "More actions for " +
+                              nozzleText(schedule) +
+                              " schedule at " +
+                              schedule.local_time
+                            }
+                            onPress={() => setMenuFor(schedule)}
+                          />
+                        </View>
                       </View>
                     </View>
                     <Text style={[Typography.supporting, styles.tightTop]}>
@@ -754,21 +813,6 @@ export default function ScheduleScreen() {
                         Runs after Nozzle 1
                       </Text>
                     ) : null}
-                    <View style={styles.cardBottom}>
-                      <View style={styles.menuSlot}>
-                        <IconButton
-                          icon="ellipsis"
-                          disabled={locked}
-                          accessibilityLabel={
-                            "More actions for " +
-                            nozzleText(schedule) +
-                            " schedule at " +
-                            schedule.local_time
-                          }
-                          onPress={() => setMenuFor(schedule)}
-                        />
-                      </View>
-                    </View>
                   </BentoCard>
                 ))}
               </View>
@@ -840,13 +884,12 @@ const styles = StyleSheet.create({
     minHeight: 32,
   },
   toggleSlot: { marginVertical: -8 },
-  cardBottom: {
-    marginTop: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: 12,
-    minHeight: 28,
-  },
-  menuSlot: { marginVertical: -10, marginRight: -14 },
+  time: { fontSize: 28, lineHeight: 36, flexShrink: 1 },
+  cardActions: { flexDirection: "row", alignItems: "center" },
+  menuSlot: { marginVertical: -8, marginRight: -14 },
+  nextLabel: { ...Typography.label, color: Colors.light.onInkSecondary },
+  nextTime: { color: Colors.light.onInk },
+  nextPeriod: { ...Typography.unit, color: Colors.light.onInkSecondary },
+  nextDetail: { ...Typography.supporting, color: Colors.light.onInkSecondary },
+  nextTrack: { marginTop: Spacing.three },
 });

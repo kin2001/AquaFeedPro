@@ -8,6 +8,7 @@ import ts from "typescript";
 import {
   agoText,
   clockParts,
+  dayTrack,
   displayTime,
   feedingSummary,
   localTimeFromDate,
@@ -138,6 +139,37 @@ assert.equal(zoneOffsetLabel("America/New_York", july), "UTC−04:00");
 assert.equal(zoneOffsetLabel("Australia/Adelaide", january), "UTC+10:30");
 assert.equal(zoneOffsetLabel("Not/AZone", july), null);
 
+// The day track uses the feeder's own day, and shows only times enabled for that weekday.
+{
+  const at = (local_time, weekdays, enabled = true) => ({
+    local_time,
+    weekdays,
+    enabled,
+  });
+  // Wednesday 18:00 UTC is already Thursday 02:00 in Manila.
+  const track = dayTrack(
+    [
+      at("06:00", [4]),
+      at("01:30", [4]),
+      at("06:00", [4]),
+      at("08:00", [3]),
+      at("09:00", [4], false),
+    ],
+    "Asia/Manila",
+    new Date(Date.UTC(2026, 9, 14, 18)),
+  );
+  assert.equal(track.now, 2 / 24);
+  assert.deepEqual(track.marks, [
+    { time: "01:30", at: 1.5 / 24, passed: true },
+    { time: "06:00", at: 6 / 24, passed: false },
+  ]);
+  assert.equal(
+    dayTrack([], "Asia/Manila", new Date(Date.UTC(2026, 9, 14, 16))).now,
+    0,
+    "midnight is the start of the day, not 24:00",
+  );
+}
+
 // Evaluate the actual Home next-feeding copy expression, without duplicating its logic.
 const homeSource = ts.createSourceFile(
   "index.tsx",
@@ -149,18 +181,18 @@ const homeSource = ts.createSourceFile(
 let nextFeedingCopy;
 function findNextFeedingCopy(node) {
   if (
-    ts.isJsxExpression(node) &&
-    node.expression?.getText(homeSource).includes('"No upcoming feeding"')
+    ts.isVariableDeclaration(node) &&
+    node.initializer?.getText(homeSource).includes('"No upcoming feeding"')
   )
-    nextFeedingCopy = node.expression.getText(homeSource);
+    nextFeedingCopy = node.initializer.getText(homeSource);
   ts.forEachChild(node, findNextFeedingCopy);
 }
 findNextFeedingCopy(homeSource);
 assert.ok(nextFeedingCopy, "Home next-feeding copy must be exercised");
 for (const [activeData, expected] of [
-  [null, "· Unavailable"],
-  [{ next: null }, "· Unavailable"],
-  [{ next: { occurrence: null } }, "· No upcoming feeding"],
+  [null, "Unavailable"],
+  [{ next: null }, "Unavailable"],
+  [{ next: { occurrence: null } }, "No upcoming feeding"],
 ]) {
   const actual = vm.runInNewContext(nextFeedingCopy, {
     activeData,

@@ -9,7 +9,7 @@ import {
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import {
@@ -28,7 +28,13 @@ import {
   type DeviceUpdateScope,
 } from "@/lib/device-updates";
 import { NotificationController } from "@/lib/notification-controller";
-import { Motion, MotionProvider, useReducedMotion } from "@/components/motion";
+import { LaunchIntro, type LaunchStage } from "@/components/launch-intro";
+import {
+  Motion,
+  MotionPause,
+  MotionProvider,
+  useReducedMotion,
+} from "@/components/motion";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -48,12 +54,6 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      void SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, fontError]);
-
   if (!fontsLoaded && !fontError) {
     return null;
   }
@@ -64,10 +64,26 @@ export default function RootLayout() {
         <RootDeviceUpdates>
           <NotificationController />
           <StatusBar style="dark" />
-          <RootNavigator />
+          <Opening>
+            <RootNavigator />
+          </Opening>
         </RootDeviceUpdates>
       </DeviceAccessProvider>
     </MotionProvider>
+  );
+}
+
+/** Plays the logo once per app start while the app loads underneath it. */
+function Opening({ children }: { children: ReactNode }) {
+  const { phase } = useDeviceAccess();
+  const [stage, setStage] = useState<LaunchStage>("covered");
+  return (
+    <>
+      <MotionPause paused={stage === "covered"}>{children}</MotionPause>
+      {stage === "open" ? null : (
+        <LaunchIntro ready={phase !== "loading"} onStage={setStage} />
+      )}
+    </>
   );
 }
 

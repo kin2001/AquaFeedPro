@@ -110,6 +110,39 @@ function dayKey(date: Date, timeZone: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(date);
 }
 
+/** Today's enabled feeding times and the current time, each as a fraction of the feeder's day. */
+export function dayTrack(
+  schedules: { enabled: boolean; local_time: string; weekdays: number[] }[],
+  timeZone: string,
+  now: Date,
+) {
+  const local = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en-GB", { timeZone, ...options }).format(now);
+  const fraction = (time: string) => {
+    const [hour, minute] = time.split(":").map(Number);
+    return (hour * 60 + minute) / 1440;
+  };
+  const current = fraction(
+    local({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+  );
+  const weekday =
+    ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(
+      local({ weekday: "short" }),
+    ) + 1;
+  const times = new Set(
+    schedules
+      .filter((item) => item.enabled && item.weekdays.includes(weekday))
+      .map((item) => item.local_time),
+  );
+  return {
+    now: current,
+    marks: [...times].sort().map((time) => {
+      const at = fraction(time);
+      return { time, at, passed: at <= current };
+    }),
+  };
+}
+
 /** "Today", "Yesterday", "Tomorrow", or a medium date, judged in the given time zone. */
 export function relativeDayLabel(
   date: Date,

@@ -343,6 +343,46 @@ export const statusIcons: Record<StatusKind, LucideIconName> = {
   simulator: "flask-conical",
 };
 
+const neutralTone = {
+  color: Colors.light.textSecondary,
+  backgroundColor: Colors.light.surfaceMuted,
+};
+const goodTone = {
+  color: Colors.light.good,
+  backgroundColor: Colors.light.goodSoft,
+};
+const inkTone = {
+  color: Colors.light.primary,
+  backgroundColor: Colors.light.surfaceMuted,
+};
+const warnTone = {
+  color: Colors.light.warn,
+  backgroundColor: Colors.light.warnSoft,
+};
+const dangerTone = {
+  color: Colors.light.danger,
+  backgroundColor: Colors.light.dangerSoft,
+};
+/** Colour only reinforces the icon and word beside it; it never stands alone. */
+const statusTones: Record<
+  StatusKind,
+  { color: string; backgroundColor: string }
+> = {
+  completed: goodTone,
+  online: goodTone,
+  enabled: goodTone,
+  pending: inkTone,
+  running: inkTone,
+  selected: inkTone,
+  warning: warnTone,
+  unknown: warnTone,
+  failed: dangerTone,
+  offline: neutralTone,
+  outdated: neutralTone,
+  paused: neutralTone,
+  simulator: neutralTone,
+};
+
 export function StatusLabel({
   kind,
   children,
@@ -350,14 +390,15 @@ export function StatusLabel({
   kind: StatusKind;
   children: string;
 }) {
+  const { color, backgroundColor } = statusTones[kind];
   return (
-    <View style={styles.statusLabel}>
+    <View style={[styles.statusLabel, { backgroundColor }]}>
       <DecorativeIcon
         name={statusIcons[kind]}
-        color={Colors.light.ink}
+        color={color}
         size={IconSize.small}
       />
-      <Text style={styles.statusText}>{children}</Text>
+      <Text style={[styles.statusText, { color }]}>{children}</Text>
     </View>
   );
 }
@@ -379,7 +420,7 @@ export function StatusIcon({
       <Lucide
         name={statusIcons[kind]}
         size={IconSize.default}
-        color={Colors.light.ink}
+        color={statusTones[kind].color}
       />
     </View>
   );
@@ -474,7 +515,7 @@ export function TextField({
           <View style={styles.fieldErrorIcon}>
             <DecorativeIcon
               name="circle-x"
-              color={Colors.light.ink}
+              color={Colors.light.danger}
               size={IconSize.small}
             />
           </View>
@@ -519,15 +560,12 @@ export function IconButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      pressScale={0.9}
       android_ripple={ripple}
       style={[
         styles.iconButton,
         { borderRadius: radius },
-        outlined && {
-          borderWidth: 1,
-          borderColor: Colors.light.border,
-          backgroundColor: Colors.light.surface,
-        },
+        outlined && { backgroundColor: Colors.light.surface },
         disabled && styles.disabled,
       ]}
     >
@@ -558,6 +596,7 @@ export function Fab({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      pressScale={0.9}
       android_ripple={{ color: Colors.light.rippleOnInk }}
       style={[styles.fab, disabled && styles.fabDisabled]}
     >
@@ -604,20 +643,63 @@ export function Segmented<T extends string>({
   value,
   onChange,
   accessibilityLabel,
+  tone = "light",
+  shortLabels = false,
 }: {
-  options: readonly { value: T; label: string; disabled?: boolean }[];
+  options: readonly {
+    value: T;
+    label: string;
+    accessibilityLabel?: string;
+    disabled?: boolean;
+  }[];
   value: T;
   onChange: (value: T) => void;
   accessibilityLabel: string;
+  tone?: "light" | "dark";
+  /** Two or three characters per option: stays in one row at every size. */
+  shortLabels?: boolean;
 }) {
   const { width, fontScale } = useWindowDimensions();
-  const stacked = width < 360 || fontScale >= 1.3;
+  const stacked = !shortLabels && (width < 360 || fontScale >= 1.3);
+  const dark = tone === "dark";
+  const last = Math.max(1, options.length - 1);
+  const index = options.findIndex((option) => option.value === value);
+  const position = useMotionValue(Math.max(0, index), Motion.selection);
+  const [trackWidth, setTrackWidth] = useState(0);
+  const segmentWidth = (trackWidth - 8) / options.length;
+  // Until the track is measured the selected segment paints itself.
+  const sliding = !stacked && trackWidth > 0 && index >= 0;
   return (
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
-      style={[styles.segmentedTrack, stacked && styles.segmentedStacked]}
+      onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
+      style={[
+        styles.segmentedTrack,
+        dark && styles.segmentedDark,
+        stacked && styles.segmentedStacked,
+      ]}
     >
+      {sliding ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.segmentThumb,
+            dark && styles.segmentSelectedDark,
+            {
+              width: segmentWidth,
+              transform: [
+                {
+                  translateX: position.interpolate({
+                    inputRange: [0, last],
+                    outputRange: [0, last * segmentWidth],
+                  }),
+                },
+              ],
+            },
+          ]}
+        />
+      ) : null}
       {options.map((option) => {
         const checked = option.value === value;
         const disabled = option.disabled === true;
@@ -625,6 +707,7 @@ export function Segmented<T extends string>({
           <Pressable
             key={option.value}
             accessibilityRole="radio"
+            accessibilityLabel={option.accessibilityLabel}
             accessibilityState={{ checked, disabled }}
             aria-checked={checked}
             disabled={disabled}
@@ -634,14 +717,16 @@ export function Segmented<T extends string>({
             style={({ pressed }) => [
               styles.segment,
               stacked && styles.segmentStacked,
-              checked && styles.segmentSelected,
+              checked && !sliding && styles.segmentSelected,
+              checked && !sliding && dark && styles.segmentSelectedDark,
               pressed && styles.buttonPressed,
             ]}
           >
             <Text
               style={[
                 styles.segmentLabel,
-                checked && styles.onInkText,
+                dark && { color: Colors.light.onInkSecondary },
+                checked && (dark ? styles.onSurfaceText : styles.onInkText),
                 disabled && styles.segmentLabelDisabled,
               ]}
             >
@@ -779,7 +864,7 @@ export function Toggle({
             StyleSheet.absoluteFill,
             {
               borderRadius: Radii.pill,
-              backgroundColor: Colors.light.ink,
+              backgroundColor: Colors.light.primary,
               opacity: busy ? 0 : reduced ? Number(value) : progress,
             },
           ]}
@@ -800,6 +885,14 @@ export function Toggle({
                       : progress.interpolate({
                           inputRange: [0, 1],
                           outputRange: [0, 20],
+                        }),
+                  },
+                  {
+                    scaleX: reduced
+                      ? 1
+                      : progress.interpolate({
+                          inputRange: [0, 0.5, 1],
+                          outputRange: [1, 1.25, 1],
                         }),
                   },
                 ],
@@ -842,6 +935,16 @@ export function SwitchRow({
 
 type NoticeTone = "info" | "pending" | "warning" | "error";
 
+const noticeTones: Record<
+  NoticeTone,
+  { color: string; backgroundColor: string }
+> = {
+  info: neutralTone,
+  pending: inkTone,
+  warning: warnTone,
+  error: dangerTone,
+};
+
 const noticeIcons: Record<NoticeTone, LucideIconName> = {
   info: "info",
   pending: "clock",
@@ -864,13 +967,16 @@ export function Notice({
   return (
     <Animated.View
       accessibilityRole={strong ? "alert" : undefined}
-      style={styles.notice}
+      style={[
+        styles.notice,
+        { backgroundColor: noticeTones[tone].backgroundColor },
+      ]}
     >
       {/* Centres the 20 px icon on the 24 px title line. */}
       <View style={title ? styles.noticeIconTitled : undefined}>
         <DecorativeIcon
           name={noticeIcons[tone]}
-          color={strong ? Colors.light.ink : Colors.light.textSecondary}
+          color={noticeTones[tone].color}
           size={IconSize.default}
         />
       </View>
@@ -888,6 +994,7 @@ export function Notice({
 type ListRowProps = {
   revealKey?: string;
   icon?: LucideIconName;
+  iconStatus?: StatusKind;
   title: string;
   meta?: string;
   stackMeta?: boolean;
@@ -908,6 +1015,7 @@ type ListRowProps = {
 export function ListRow({
   revealKey,
   icon,
+  iconStatus,
   title,
   meta,
   stackMeta = false,
@@ -916,7 +1024,7 @@ export function ListRow({
   footer,
   trailing,
   trailingAction,
-  align = "start",
+  align = lines || footer || stackMeta ? "start" : "center",
   divider = false,
   onPress,
   disabled = false,
@@ -939,13 +1047,20 @@ export function ListRow({
     divider && styles.divider,
     disabled && styles.disabled,
   ];
+  const iconTone = iconStatus ? statusTones[iconStatus] : inkTone;
   const content = (
     <>
       {icon ? (
-        <View style={[styles.iconWell, compact && styles.activityIconWell]}>
+        <View
+          style={[
+            styles.iconWell,
+            { backgroundColor: iconTone.backgroundColor },
+            compact && styles.activityIconWell,
+          ]}
+        >
           <DecorativeIcon
             name={icon}
-            color={Colors.light.ink}
+            color={iconTone.color}
             size={IconSize.default}
           />
         </View>
@@ -1020,7 +1135,7 @@ export function ListRow({
               align === "center" && styles.listRowCentered,
             ]
           : rowStyle,
-        pressed && styles.buttonPressed,
+        pressed && styles.rowPressed,
       ]}
     >
       {content}
@@ -1140,6 +1255,7 @@ export function FeedingRow({
     <ListRow
       revealKey={revealKey}
       icon={statusIcons[statusKind(record.status)]}
+      iconStatus={statusKind(record.status)}
       title={title}
       meta={timeText}
       stackMeta
@@ -1247,6 +1363,8 @@ export function ProgressBar({
   animated = true,
   scope = "feed-meter",
   tone = "light",
+  pellets = false,
+  low = false,
 }: {
   value: number;
   accessibilityLabel: string;
@@ -1254,8 +1372,13 @@ export function ProgressBar({
   animated?: boolean;
   scope?: string;
   tone?: "light" | "dark";
+  /** Draws the hopper: 50 pellets, 2% each, filling from the bottom. */
+  pellets?: boolean;
+  /** Amber fill: this amount wants attention. */
+  low?: boolean;
 }) {
   const progress = useEntryProgress(value, animated, scope, 800);
+  const filled = Math.ceil((value * progress) / 2);
   return (
     <View
       accessible
@@ -1271,20 +1394,36 @@ export function ProgressBar({
         now: value,
         text: accessibilityText,
       }}
-      style={[
-        styles.progressTrack,
-        tone === "dark" && styles.progressTrackDark,
-      ]}
+      style={
+        pellets
+          ? styles.hopper
+          : [styles.progressTrack, tone === "dark" && styles.progressTrackDark]
+      }
     >
-      <Animated.View
-        style={[
-          styles.progressFill,
-          {
-            width: `${value * progress}%`,
-          },
-          tone === "dark" && styles.progressFillDark,
-        ]}
-      />
+      {pellets ? (
+        Array.from({ length: 50 }, (_, index) => (
+          <View
+            key={index}
+            style={[
+              styles.pellet,
+              index < filled && {
+                backgroundColor: low ? Colors.light.warn : Colors.light.accent,
+              },
+            ]}
+          />
+        ))
+      ) : (
+        <Animated.View
+          style={[
+            styles.progressFill,
+            {
+              width: `${value * progress}%`,
+            },
+            tone === "dark" && styles.progressFillDark,
+            low && { backgroundColor: Colors.light.warn },
+          ]}
+        />
+      )}
     </View>
   );
 }
@@ -1458,7 +1597,7 @@ export function Sheet({
       Animated.timing(visibility, {
         toValue: visible ? 1 : 0,
         duration: Motion.sheet,
-        easing: Easing.out(Easing.cubic),
+        easing: Easing.bezier(0.32, 0.72, 0, 1),
         useNativeDriver: Platform.OS !== "web",
         isInteraction: false,
       }).start(({ finished }) => {
@@ -1666,14 +1805,12 @@ function DecorativeIcon({
 const cardTones = StyleSheet.create({
   default: {
     backgroundColor: Colors.light.surface,
-    borderColor: Colors.light.border,
-    borderWidth: 1,
   },
   muted: {
     backgroundColor: Colors.light.surfaceMuted,
   },
   inverse: {
-    backgroundColor: Colors.light.ink,
+    backgroundColor: Colors.light.primary,
   },
 });
 
@@ -1693,7 +1830,7 @@ const buttonLabelColors = {
 
 const buttonVariants = StyleSheet.create({
   primary: {
-    backgroundColor: Colors.light.ink,
+    backgroundColor: Colors.light.primary,
     paddingVertical: 14,
     paddingHorizontal: Spacing.three,
   },
@@ -1750,7 +1887,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexDirection: "row",
     gap: Spacing.two,
-    borderRadius: Radii.control,
+    borderRadius: Radii.pill,
   },
   buttonCompact: {
     minHeight: ControlSize.compact,
@@ -1769,6 +1906,9 @@ const styles = StyleSheet.create({
   },
   buttonPressed: {
     opacity: 0.72,
+  },
+  rowPressed: {
+    backgroundColor: Colors.light.background,
   },
   buttonText: {
     ...Typography.button,
@@ -1810,6 +1950,9 @@ const styles = StyleSheet.create({
   onInkText: {
     color: Colors.light.onInk,
   },
+  onSurfaceText: {
+    color: Colors.light.primary,
+  },
   textColumn: {
     flex: 1,
     minWidth: 0,
@@ -1831,8 +1974,8 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: Radii.pill,
     borderWidth: 2,
-    borderColor: Colors.light.background,
-    backgroundColor: Colors.light.ink,
+    borderColor: Colors.light.surface,
+    backgroundColor: Colors.light.danger,
   },
   fab: {
     width: 56,
@@ -1841,7 +1984,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.light.ink,
+    backgroundColor: Colors.light.primary,
   },
   fabDisabled: {
     backgroundColor: Colors.light.disabledBackground,
@@ -1868,7 +2011,17 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.surfaceMuted,
     borderRadius: Radii.control,
   },
+  segmentedDark: { backgroundColor: Colors.light.onInkLine },
   segmentedStacked: { flexDirection: "column" },
+  segmentThumb: {
+    position: "absolute",
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: Radii.segment,
+    backgroundColor: Colors.light.primary,
+  },
+  segmentSelectedDark: { backgroundColor: Colors.light.onInk },
   segmentStacked: { flex: 0, minHeight: ControlSize.minimumTarget },
   segment: {
     flex: 1,
@@ -1881,7 +2034,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   segmentSelected: {
-    backgroundColor: Colors.light.ink,
+    backgroundColor: Colors.light.primary,
   },
   segmentLabel: {
     ...Typography.button,
@@ -1907,7 +2060,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingLeft: 12,
     paddingRight: 16,
-    backgroundColor: Colors.light.ink,
+    backgroundColor: Colors.light.primary,
     borderWidth: 0,
     flexDirection: "row",
     gap: 6,
@@ -1955,7 +2108,7 @@ const styles = StyleSheet.create({
   },
   toggleTrackOn: {
     justifyContent: "flex-end",
-    backgroundColor: Colors.light.ink,
+    backgroundColor: Colors.light.primary,
   },
   toggleThumb: {
     width: 24,
@@ -2128,6 +2281,22 @@ const styles = StyleSheet.create({
   statCaptionNext: {
     marginTop: Spacing.half,
   },
+  // wrap-reverse stacks full rows from the bottom, like feed in a hopper.
+  hopper: {
+    // Keeps pellets pellet-sized on tablets.
+    maxWidth: 200,
+    flexDirection: "row",
+    flexWrap: "wrap-reverse",
+    marginHorizontal: -2,
+  },
+  pellet: {
+    // Ten to a row, with 1% spare so rounding never wraps one early.
+    width: "7.4%",
+    aspectRatio: 1.4,
+    margin: "1.25%",
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.light.progressTrack,
+  },
   progressTrack: {
     height: 8,
     borderRadius: Radii.pill,
@@ -2137,17 +2306,17 @@ const styles = StyleSheet.create({
   progressFill: {
     height: 8,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.light.ink,
+    backgroundColor: Colors.light.accent,
   },
   progressTrackDark: {
-    backgroundColor: "rgba(250,250,250,0.16)",
+    backgroundColor: Colors.light.onInkLine,
   },
   progressFillDark: {
     backgroundColor: Colors.light.onInk,
   },
   skeleton: {
-    backgroundColor: Colors.light.surfaceMuted,
-    borderRadius: Radii.control,
+    backgroundColor: Colors.light.border,
+    borderRadius: Radii.card,
   },
   sheetScrim: {
     flex: 1,
@@ -2158,7 +2327,8 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     width: "100%",
     maxWidth: MaxContentWidth,
-    backgroundColor: Colors.light.surface,
+    // Page grey, so white cards and fields read the same as on a page.
+    backgroundColor: Colors.light.background,
     borderTopLeftRadius: Radii.bottomSheetTop,
     borderTopRightRadius: Radii.bottomSheetTop,
   },
@@ -2285,7 +2455,7 @@ const styles = StyleSheet.create({
     fontFamily: InterFamilies.semibold,
     fontSize: 14,
     lineHeight: 20,
-    color: Colors.light.ink,
+    color: Colors.light.danger,
     flex: 1,
   },
 });
