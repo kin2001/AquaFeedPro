@@ -1,13 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Lucide } from "@react-native-vector-icons/lucide";
 
 import {
@@ -26,14 +19,18 @@ import {
   Sheet,
   Skeleton,
 } from "@/components/app-shell";
-import { AnimatedNumber, MotionSection } from "@/components/motion";
+import {
+  AnimatedNumber,
+  MotionPressable,
+  MotionSection,
+} from "@/components/motion";
 import { calendarDate, DateField } from "@/components/date-field";
 import {
   HistoryStatusSelect,
   type HistoryStatus,
 } from "@/components/history-status-select";
 import { relativeDayLabel } from "@/components/feed-status";
-import { Colors, IconSize, Spacing, Typography } from "@/constants/theme";
+import { IconSize, Spacing, themed, useTheme } from "@/constants/theme";
 import { useDeviceAccess } from "@/lib/device-access";
 import {
   useDeviceUpdates,
@@ -62,8 +59,7 @@ const shortDate = (value: string) =>
     timeZone: "UTC",
   }).format(new Date(value + "T00:00:00Z"));
 
-/** Dark accent summary card (owner-approved History G). Same totals, motion and
- * accessibility facts as the previous light tiles; depth only, never color. */
+/** Outcome totals as a pair: completed on black, needs attention on white. */
 function HistorySummaryCard({
   icon,
   label,
@@ -83,50 +79,72 @@ function HistorySummaryCard({
   scope: string;
   explanation: string;
 }) {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
   const { fontScale } = useWindowDimensions();
   const [helpOpen, setHelpOpen] = useState(false);
   const share = total > 0 ? Math.round((count / total) * 100) : 0;
+  const attention = icon === "triangle-alert";
   return (
     <View
       style={[
         styles.summaryTile,
         // Reserve label space at the user's text size; flex-wrap uses actual available width.
         {
-          flexBasis:
-            Spacing.card * 2 + IconSize.default + Spacing.two + 108 * fontScale,
+          flexBasis: Spacing.card * 2 + 108 * fontScale,
         },
       ]}
     >
-      <Pressable
+      <MotionPressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${count} of ${total}`}
         accessibilityHint="Opens an explanation of this summary"
         onPress={() => setHelpOpen(true)}
         style={styles.summaryAction}
       >
-        <BentoCard tone="inverse" style={styles.darkCard}>
-          <View style={styles.darkLabelRow}>
+        <BentoCard
+          tone={attention ? "default" : "inverse"}
+          gap={Spacing.two}
+          style={styles.summaryCard}
+        >
+          <Text style={[styles.summaryLabel, !attention && styles.onDeepSoft]}>
+            {label}
+          </Text>
+          <View style={styles.summaryValue}>
+            <Text
+              accessibilityLabel={value}
+              style={[Typography.reading, !attention && styles.onDeep]}
+            >
+              <AnimatedNumber value={count} eligible={eligible} scope={scope} />
+            </Text>
             <Lucide
               name={icon}
-              size={IconSize.default}
-              color={Colors.light.onInk}
+              size={IconSize.nav}
+              color={
+                !attention
+                  ? Colors.accentOnInk
+                  : count > 0
+                    ? Colors.warn
+                    : Colors.textTertiary
+              }
             />
-            <Text style={styles.darkLabel}>{label}</Text>
           </View>
-          <Text accessibilityLabel={value} style={styles.darkValue}>
-            <AnimatedNumber value={count} eligible={eligible} scope={scope} />
-          </Text>
           <ProgressBar
-            tone="dark"
+            tone={attention ? "light" : "dark"}
+            low={attention}
             scope={scope}
             value={share}
             animated={eligible}
             accessibilityLabel={label + " share of total"}
             accessibilityText={`${count} of ${total}`}
           />
-          <Text style={styles.darkCaption}>{`${count} of ${total}`}</Text>
+          <Text
+            style={[Typography.supporting, !attention && styles.onDeepSoft]}
+          >
+            {`${count} of ${total}`}
+          </Text>
         </BentoCard>
-      </Pressable>
+      </MotionPressable>
       <Sheet
         visible={helpOpen}
         title={label}
@@ -142,6 +160,8 @@ function HistorySummaryCard({
 }
 
 export default function HistoryScreen() {
+  const { Typography } = useTheme();
+  const styles = useStyles();
   const {
     selectedDevice,
     selectedDeviceId,
@@ -429,10 +449,10 @@ export default function HistoryScreen() {
         <View style={styles.loading}>
           <View style={styles.tiles}>
             <View style={styles.tile}>
-              <Skeleton height={104} />
+              <Skeleton height={144} />
             </View>
             <View style={styles.tile}>
-              <Skeleton height={104} />
+              <Skeleton height={144} />
             </View>
           </View>
           <Skeleton height={120} />
@@ -455,15 +475,15 @@ export default function HistoryScreen() {
             </Notice>
           ) : null}
           <MotionSection revealKey={scopeKey + ":totals"} style={styles.stats}>
-            <SectionHeader
-              title={
-                filters.from || filters.to
-                  ? shortDate(activePage.from_date) +
-                    " – " +
-                    shortDate(activePage.to_date)
-                  : "Last 7 days"
-              }
-            />
+            {filters.from || filters.to ? (
+              <SectionHeader
+                title={
+                  shortDate(activePage.from_date) +
+                  " – " +
+                  shortDate(activePage.to_date)
+                }
+              />
+            ) : null}
             <View style={styles.tiles}>
               <HistorySummaryCard
                 icon="circle-check"
@@ -617,47 +637,25 @@ export default function HistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  stats: { gap: Spacing.two },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.cardGap },
-  tile: { flex: 1, minWidth: 0 },
-  summaryTile: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
-  summaryAction: { flex: 1, minHeight: 48 },
-  darkCard: {
-    flex: 1,
-    minWidth: 0,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#18181B",
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.35,
-        shadowRadius: 20,
-      },
-      android: { elevation: 8 },
-      default: { boxShadow: "0px 12px 26px rgba(24,24,27,0.38)" },
-    }),
-  },
-  darkLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  darkLabel: {
-    ...Typography.label,
-    color: Colors.light.onInkSecondary,
-    flex: 1,
-  },
-  darkValue: {
-    ...Typography.reading,
-    color: Colors.light.onInk,
-    fontVariant: ["tabular-nums"],
-  },
-  darkCaption: {
-    ...Typography.supporting,
-    color: Colors.light.onInkSecondary,
-  },
-  loading: { gap: Spacing.cardGap },
-  dateRange: { flexDirection: "row", gap: Spacing.cardGap },
-  filterSection: { gap: Spacing.two, marginBottom: Spacing.two },
-  resetAction: { minHeight: 48, paddingRight: 0 },
-});
+const useStyles = themed(({ Colors, Typography }) =>
+  StyleSheet.create({
+    stats: { gap: Spacing.two },
+    tiles: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.cardGap },
+    tile: { flex: 1, minWidth: 0 },
+    summaryTile: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+    summaryAction: { flex: 1, minHeight: 48 },
+    summaryCard: { flex: 1, minWidth: 0 },
+    summaryLabel: { ...Typography.label, color: Colors.textSecondary },
+    summaryValue: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    onDeep: { color: Colors.onInk },
+    onDeepSoft: { color: Colors.onInkSecondary },
+    loading: { gap: Spacing.cardGap },
+    dateRange: { flexDirection: "row", gap: Spacing.cardGap },
+    filterSection: { gap: Spacing.two, marginBottom: Spacing.two },
+    resetAction: { minHeight: 48, paddingRight: 0 },
+  }),
+);

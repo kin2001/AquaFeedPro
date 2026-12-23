@@ -19,7 +19,7 @@ import {
   StatusLabel,
   TextField,
 } from "@/components/app-shell";
-import { Spacing, Typography } from "@/constants/theme";
+import { Spacing, useTheme } from "@/constants/theme";
 import { useDeviceAccess } from "@/lib/device-access";
 import { useDeviceUpdates } from "@/lib/device-updates";
 import { isUuid, validatePairingLabels } from "@/lib/device-access-state";
@@ -45,6 +45,7 @@ function contactDescription(freshness: string) {
 }
 
 export default function DeviceDetailsScreen() {
+  const { Typography } = useTheme();
   const { deviceId: rawDeviceId } = useLocalSearchParams<{
     deviceId: string;
   }>();

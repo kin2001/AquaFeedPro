@@ -17,7 +17,14 @@ import {
 } from "react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 
-import { IconButton, Button, ListRow, Notice, Sheet } from "./bento-kit";
+import {
+  BentoCard,
+  Button,
+  IconButton,
+  ListRow,
+  Notice,
+  Sheet,
+} from "./bento-kit";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useDeviceAccess } from "@/lib/device-access";
 import { errorText } from "@/lib/error-text";
@@ -25,12 +32,12 @@ import { MotionPressable, MotionScrollView, useEntranceMotion } from "./motion";
 import { TabSceneReadyContext } from "./tab-presentation";
 
 import {
-  Colors,
   ControlSize,
   IconSize,
   MaxContentWidth,
   Spacing,
-  Typography,
+  themed,
+  useTheme,
 } from "@/constants/theme";
 
 export {
@@ -94,6 +101,8 @@ export function FeederContext({
   action?: ReactNode;
   status?: ReactNode;
 }) {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
   const access = useDeviceAccess();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<{ scope: string; message: string } | null>(
@@ -167,10 +176,16 @@ export function FeederContext({
                 <Lucide
                   name={online ? "wifi" : "wifi-off"}
                   size={IconSize.small}
-                  color={Colors.light.textSecondary}
+                  color={online ? Colors.good : Colors.textTertiary}
                   aria-hidden
                 />
               ) : null}
+              <Lucide
+                name="chevron-down"
+                size={IconSize.small}
+                color={Colors.textSecondary}
+                aria-hidden
+              />
             </View>
             <Text style={Typography.metadata}>
               {device
@@ -184,11 +199,6 @@ export function FeederContext({
                 : "No feeder selected"}
             </Text>
           </View>
-          <Lucide
-            name="chevron-down"
-            size={16}
-            color={Colors.light.textSecondary}
-          />
         </MotionPressable>
         {action}
       </View>
@@ -201,30 +211,40 @@ export function FeederContext({
         {error?.scope === scope ? (
           <Notice tone="error">{error.message}</Notice>
         ) : null}
-        {access.devices.map((item) => (
-          <ListRow
-            key={item.deviceId}
-            title={item.alias?.trim() || item.model}
-            lines={[
-              [item.location, item.model, item.isSimulated ? "Simulator" : null]
-                .filter(Boolean)
-                .join(" · "),
-              `ID …${item.deviceId.slice(-6)} · ${item.contactFreshness === "fresh" ? "Recent authenticated contact" : item.contactFreshness === "stale" ? "No recent authenticated contact" : "Contact unavailable"}`,
-            ]}
-            meta={
-              item.deviceId === access.selectedDeviceId ? "Selected" : undefined
-            }
-            disabled={selecting}
-            onPress={() => {
-              void select(item.deviceId);
-            }}
-          />
-        ))}
-        {!access.devices.length ? (
+        {access.devices.length ? (
+          <BentoCard flush>
+            {access.devices.map((item, index) => (
+              <ListRow
+                key={item.deviceId}
+                divider={index > 0}
+                title={item.alias?.trim() || item.model}
+                lines={[
+                  [
+                    item.location,
+                    item.model,
+                    item.isSimulated ? "Simulator" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                  `ID …${item.deviceId.slice(-6)} · ${item.contactFreshness === "fresh" ? "Recent authenticated contact" : item.contactFreshness === "stale" ? "No recent authenticated contact" : "Contact unavailable"}`,
+                ]}
+                meta={
+                  item.deviceId === access.selectedDeviceId
+                    ? "Selected"
+                    : undefined
+                }
+                disabled={selecting}
+                onPress={() => {
+                  void select(item.deviceId);
+                }}
+              />
+            ))}
+          </BentoCard>
+        ) : (
           <Text style={Typography.supporting}>
             Connect a feeder to get started.
           </Text>
-        ) : null}
+        )}
         <Button
           variant="secondary"
           onPress={() => {
@@ -260,6 +280,7 @@ export function AppPage({
   refreshKey?: string;
   refreshLabel?: string;
 }) {
+  const styles = useStyles();
   const markSceneReady = useContext(TabSceneReadyContext);
   useLayoutEffect(() => {
     markSceneReady?.();
@@ -295,6 +316,7 @@ export function AppPage({
         contentContainerStyle={[
           styles.scrollContent,
           {
+            paddingTop: tab ? Spacing.three : Spacing.four,
             paddingBottom:
               Spacing.four + (tab ? dockClearance : 0) + (floating ? 72 : 0),
           },
@@ -332,6 +354,8 @@ export function ScreenHeader({
   back?: { label: string; fallback: Href; icon?: "arrow-left" | "x" };
   status?: ReactNode;
 }) {
+  const { Typography } = useTheme();
+  const styles = useStyles();
   const { fontScale } = useWindowDimensions();
   if (!back && title === "Home")
     return <FeederContext action={action} status={status} />;
@@ -382,77 +406,75 @@ export function ScreenHeader({
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Colors.light.background },
-  feederNameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  feederName: {
-    ...Typography.title,
-    fontSize: 20,
-    letterSpacing: -0.5,
-    flexShrink: 1,
-  },
-  // Pushed screens retain their title and Back controls; tabs put context in content.
-  headerBar: {
-    minHeight: 64,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: Spacing.page,
-    paddingVertical: Spacing.two,
-    backgroundColor: Colors.light.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
-  },
-  headerInner: { width: "100%", maxWidth: MaxContentWidth },
-  scroll: { flex: 1 },
-  scrollContent: {
-    flexGrow: 1,
-    alignItems: "center",
-    paddingHorizontal: Spacing.page,
-    paddingVertical: Spacing.four,
-  },
-  floatingLayer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: Spacing.three,
-    paddingHorizontal: Spacing.page,
-    alignItems: "center",
-    pointerEvents: "box-none",
-  },
-  floatingSlot: {
-    width: "100%",
-    maxWidth: MaxContentWidth,
-    alignItems: "flex-end",
-    pointerEvents: "box-none",
-  },
-  page: { width: "100%", maxWidth: MaxContentWidth },
-  tabHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    minHeight: ControlSize.minimumTarget,
-  },
-  tabHeaderStacked: { flexDirection: "column", alignItems: "stretch" },
-  tabHeaderTitle: { ...Typography.pageTitle, flexShrink: 1 },
-  headerAction: {
-    flexShrink: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.one,
-  },
-  tabHeaderStatus: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: Spacing.two,
-  },
-  stackHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.one,
-    minHeight: ControlSize.minimumTarget,
-    marginLeft: -12,
-  },
-  stackHeaderTitle: { ...Typography.title, flex: 1 },
-});
+const useStyles = themed(({ Colors, Typography }) =>
+  StyleSheet.create({
+    safeArea: { flex: 1, backgroundColor: Colors.background },
+    feederNameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+    feederName: {
+      ...Typography.title,
+      fontSize: 20,
+      letterSpacing: -0.5,
+      flexShrink: 1,
+    },
+    // Pushed screens retain their title and Back controls; tabs put context in content.
+    headerBar: {
+      minHeight: 64,
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: Spacing.page,
+      paddingVertical: Spacing.two,
+    },
+    headerInner: { width: "100%", maxWidth: MaxContentWidth },
+    scroll: { flex: 1 },
+    scrollContent: {
+      flexGrow: 1,
+      alignItems: "center",
+      paddingHorizontal: Spacing.page,
+    },
+    floatingLayer: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: Spacing.three,
+      paddingHorizontal: Spacing.page,
+      alignItems: "center",
+      pointerEvents: "box-none",
+    },
+    floatingSlot: {
+      width: "100%",
+      maxWidth: MaxContentWidth,
+      alignItems: "flex-end",
+      pointerEvents: "box-none",
+    },
+    page: { width: "100%", maxWidth: MaxContentWidth },
+    tabHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      minHeight: ControlSize.minimumTarget,
+    },
+    tabHeaderStacked: { flexDirection: "column", alignItems: "stretch" },
+    tabHeaderTitle: { ...Typography.pageTitle, flexShrink: 1 },
+    headerAction: {
+      flexShrink: 0,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.one,
+    },
+    tabHeaderStatus: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: Spacing.two,
+    },
+    stackHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.one,
+      minHeight: ControlSize.minimumTarget,
+      marginLeft: -12,
+    },
+    stackHeaderTitle: { ...Typography.title, flex: 1 },
+  }),
+);

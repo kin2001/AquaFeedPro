@@ -18,7 +18,7 @@ import {
   statusKind,
   statusText,
 } from "@/components/feed-status";
-import { Colors, Typography } from "@/constants/theme";
+import { themed, useTheme } from "@/constants/theme";
 import { useDeviceAccess } from "@/lib/device-access";
 import { isUuid } from "@/lib/device-access-state";
 import {
@@ -29,6 +29,8 @@ import { readHistoryDetail } from "@/lib/manual-feed";
 import { feedChronology } from "@/lib/monitoring-time";
 
 export default function FeedingDetailsScreen() {
+  const { Typography } = useTheme();
+  const styles = useStyles();
   const { runId, device_id: rawDeviceId } = useLocalSearchParams<{
     runId?: string;
     device_id?: string;
@@ -197,6 +199,7 @@ export default function FeedingDetailsScreen() {
             <ListRow
               align="center"
               icon={statusIcons[statusKind(record.status)]}
+              iconStatus={statusKind(record.status)}
               title={statusText(record.status)}
               meta={
                 record.source === "manual"
@@ -386,25 +389,27 @@ export default function FeedingDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  group: { gap: 12 },
-  technicalAction: {
-    minHeight: 48,
-    justifyContent: "center",
-    paddingHorizontal: 16,
-  },
-  summaryDetails: {
-    paddingHorizontal: 16,
-    borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
-  },
-  nozzleCard: { paddingVertical: 4 },
-  nozzleHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    gap: 12,
-    paddingVertical: 12,
-  },
-});
+const useStyles = themed(({ Colors }) =>
+  StyleSheet.create({
+    group: { gap: 12 },
+    technicalAction: {
+      minHeight: 48,
+      justifyContent: "center",
+      paddingHorizontal: 16,
+    },
+    summaryDetails: {
+      paddingHorizontal: 16,
+      borderTopWidth: 1,
+      borderTopColor: Colors.border,
+    },
+    nozzleCard: { paddingVertical: 4 },
+    nozzleHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      flexWrap: "wrap",
+      gap: 12,
+      paddingVertical: 12,
+    },
+  }),
+);

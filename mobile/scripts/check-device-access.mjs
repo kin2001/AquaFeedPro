@@ -1218,6 +1218,7 @@ vm.runInNewContext(
       if (name === "@/components/motion")
         return { MotionSection: "MotionSection" };
       if (name === "@/constants/theme") return { Spacing: { two: 8 } };
+      if (name === "@/lib/appearance") return { useAppearance: () => "system" };
       if (name === "@/lib/device-access")
         return { useDeviceAccess: () => overviewAccess };
       if (name === "@/lib/device-updates")

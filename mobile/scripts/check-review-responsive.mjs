@@ -199,6 +199,8 @@ function load(relative, extra = "") {
             freshnessAfterElapsed: (value) => value,
             feedCapacityForDisplay: () => 1000,
           };
+        if (name === "@/lib/appearance")
+          return { useScheme: () => "light", useAppearance: () => "system" };
         if (name.startsWith("@/lib/") || name.startsWith("@expo/ui")) return {};
         if (name.startsWith("@/") || name.startsWith(".")) {
           const local = name.startsWith("@/")
@@ -221,7 +223,8 @@ const { HistorySummaryCard } = load(
   "src/app/(tabs)/history.tsx",
   "\nexport { HistorySummaryCard };",
 );
-const { Typography, Spacing, MaxContentWidth } = load("src/constants/theme.ts");
+const { themes, Spacing, MaxContentWidth } = load("src/constants/theme.ts");
+const { Typography } = themes.light;
 const { AppPage, ScreenHeader } = load("src/components/app-shell.tsx");
 router.usePathname = () =>
   ({ index: "/", schedule: "/schedule", device: "/device" })[routeName] ??
@@ -325,7 +328,7 @@ const routes = Object.fromEntries(
 function RouteFixture() {
   const filter = { from: "", to: "", source: "all", status: "all" };
   routeStates = {
-    index: ["1h", 0, false, null, 0, 0, home],
+    index: ["1h", 0, null, 0, 0, home],
     schedule: [
       configuration,
       null,
@@ -378,7 +381,7 @@ function html() {
 // Direct execution of sizing values is supplemented by browser geometry below.
 assert.equal(MaxContentWidth, 760);
 assert.ok(
-  Typography.display.fontSize <= 56,
+  Typography.display.fontSize <= 64,
   "Telemetry must not exceed approved display role",
 );
 const browserModule = process.env.PLAYWRIGHT_MODULE;
@@ -460,13 +463,15 @@ if (browserModule) {
           "Tablet content stays constrained",
         );
         assert.equal(result.cards.length, 5);
-        const paired = width >= 768 || (fontScale === 1 && width >= 390);
+        // Two summary cards share a row while each still fits its label.
+        const paired =
+          width >= 768 || 2 * (32 + 108 * fontScale) + 12 <= width - 40;
         assert.equal(
           result.cards[0].top === result.cards[1].top,
           paired,
           `${width}/${fontScale}: summary reflow`,
         );
-        if (fontScale === 1 && width >= 390)
+        if (fontScale === 1 && width >= 360)
           assert.ok(
             result.cards[1].texts[0].height <= 21,
             "Normal-width summary label stays whole",

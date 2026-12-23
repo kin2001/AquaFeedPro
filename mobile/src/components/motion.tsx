@@ -30,11 +30,11 @@ import {
   type TextProps,
 } from "react-native";
 import { useIsFocused } from "expo-router";
-import { Colors } from "@/constants/theme";
+import { useTheme } from "@/constants/theme";
 
 export const Motion = {
   press: 120,
-  selection: 150,
+  selection: 260,
   transition: 460,
   reveal: 520,
   sheet: 420,
@@ -49,6 +49,7 @@ export const isMotionAppActive = (state: string | null | undefined) =>
 const ReducedMotion = createContext(true);
 const MotionActivity = createContext({ active: true });
 const nativeDriver = Platform.OS !== "web";
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function MotionProvider({ children }: { children: ReactNode }) {
   const [reduced, setReduced] = useState<boolean | null>(null);
@@ -92,6 +93,25 @@ export function MotionProvider({ children }: { children: ReactNode }) {
 }
 
 export const useReducedMotion = () => useContext(ReducedMotion);
+
+/** Holds entrances while something covers the app, so they play as it clears. */
+export function MotionPause({
+  paused,
+  children,
+}: {
+  paused: boolean;
+  children: ReactNode;
+}) {
+  const reduced = useReducedMotion();
+  const { active } = useContext(MotionActivity);
+  return (
+    <ReducedMotion.Provider value={reduced || paused}>
+      <MotionActivity.Provider value={{ active: active && !paused }}>
+        {children}
+      </MotionActivity.Provider>
+    </ReducedMotion.Provider>
+  );
+}
 
 export function useMotionValue(
   target: number,
@@ -358,6 +378,7 @@ export function MotionScrollView({
   refreshLabel?: string;
   refreshKey?: string;
 }) {
+  const { Colors } = useTheme();
   const content = useRef<React.ComponentRef<typeof View>>(null);
   const [checks] = useState(() => new Set<() => void>());
   const [seen] = useState(() => new Set<string>());
@@ -498,7 +519,7 @@ export function MotionScrollView({
                 accessibilityLiveRegion="polite"
                 style={{
                   textAlign: "center",
-                  color: Colors.light.textSecondary,
+                  color: Colors.textSecondary,
                 }}
               >
                 {refreshing ? "Refreshing…" : "Release to refresh"}
@@ -606,6 +627,29 @@ export function MotionSection({
   );
 }
 
+/** Endless 0 to 1 decoration for live readings; at rest for reduced motion and hidden pages. */
+export function useMotionLoop(duration: number, delay = 0) {
+  const reduced = useReducedMotion();
+  const [value] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    value.setValue(0);
+    if (reduced) return;
+    const animation = Animated.loop(
+      Animated.timing(value, {
+        toValue: 1,
+        duration,
+        delay,
+        easing: Easing.linear,
+        useNativeDriver: nativeDriver,
+        isInteraction: false,
+      }),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [duration, delay, reduced, value]);
+  return value;
+}
+
 export function useSkeletonPulse() {
   const reduced = useReducedMotion();
   const [opacity] = useState(() => new Animated.Value(1));
@@ -638,19 +682,30 @@ export const MotionPressable = forwardRef<
   Omit<PressableProps, "style" | "children"> & {
     style?: StyleProp<ViewStyle>;
     children?: ReactNode;
+    /** How far the control sinks while held; small round controls can go lower. */
+    pressScale?: number;
   }
 >(function MotionPressable(
-  { style, disabled, onPressIn, onPressOut, hitSlop = 2, ...props },
+  {
+    style,
+    disabled,
+    onPressIn,
+    onPressOut,
+    hitSlop = 2,
+    pressScale = 0.97,
+    ...props
+  },
   ref,
 ) {
+  const { Colors } = useTheme();
   const [pressed, setPressed] = useState(false);
   const reduced = useReducedMotion();
   const progress = useMotionValue(pressed && !disabled ? 1 : 0, Motion.press);
   const base = StyleSheet.flatten(style);
-  const onInk = base?.backgroundColor === Colors.light.ink;
-  const pressedOpacity = onInk ? 0.16 : 0.08;
+  const filled = base?.backgroundColor === Colors.primary;
+  const pressedOpacity = filled ? 0.12 : 0.05;
   return (
-    <Pressable
+    <AnimatedPressable
       {...props}
       ref={ref}
       aria-busy={props["aria-busy"] ?? props.accessibilityState?.busy}
@@ -671,7 +726,21 @@ export const MotionPressable = forwardRef<
         setPressed(false);
         onPressOut?.(event);
       }}
-      style={base}
+      style={
+        reduced || disabled
+          ? base
+          : {
+              ...base,
+              transform: [
+                {
+                  scale: progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [1, pressScale],
+                  }),
+                },
+              ],
+            }
+      }
     >
       {props.children}
       <Animated.View
@@ -683,7 +752,7 @@ export const MotionPressable = forwardRef<
           StyleSheet.absoluteFill,
           {
             borderRadius: base?.borderRadius,
-            backgroundColor: onInk ? Colors.light.onInk : Colors.light.ink,
+            backgroundColor: filled ? Colors.onPrimary : Colors.ink,
             opacity: disabled
               ? 0
               : reduced
@@ -697,6 +766,6 @@ export const MotionPressable = forwardRef<
           },
         ]}
       />
-    </Pressable>
+    </AnimatedPressable>
   );
 });

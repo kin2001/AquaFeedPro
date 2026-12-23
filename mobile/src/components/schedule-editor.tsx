@@ -37,7 +37,7 @@ import {
   type RepeatPreset,
 } from "@/components/schedule-repeat-select";
 import { ScheduleTimePicker } from "@/components/schedule-time-picker";
-import { Colors, Spacing, Typography } from "@/constants/theme";
+import { Spacing, themed, useTheme } from "@/constants/theme";
 import { sameDeviceRequestScope } from "@/lib/device-access-state";
 import { useDeviceAccess } from "@/lib/device-access";
 import {
@@ -88,6 +88,8 @@ function errorMessage(error: unknown) {
 }
 
 export function ScheduleEditor({ scheduleId }: { scheduleId?: string }) {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
   const access = useDeviceAccess();
   const device = access.selectedDevice;
   const deviceId = device?.deviceId ?? null;
@@ -773,7 +775,7 @@ export function ScheduleEditor({ scheduleId }: { scheduleId?: string }) {
                         <Lucide
                           name="check"
                           size={15}
-                          color={Colors.light.onInk}
+                          color={Colors.onPrimary}
                         />
                       ) : null}
                     </View>
@@ -821,44 +823,46 @@ export function ScheduleEditor({ scheduleId }: { scheduleId?: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  block8: { gap: Spacing.two },
-  repeatBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
-  },
-  repeatDialog: {
-    width: "100%",
-    maxWidth: 340,
-    maxHeight: "85%",
-    backgroundColor: Colors.light.surface,
-    borderRadius: 20,
-    padding: 24,
-    gap: 12,
-  },
-  repeatDay: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    minHeight: 48,
-  },
-  repeatDone: {
-    width: "100%",
-    flexDirection: "row",
-    justifyContent: "flex-end",
-  },
-  repeatCheckbox: {
-    width: 20,
-    height: 20,
-    borderWidth: 2,
-    borderColor: Colors.light.ink,
-    borderRadius: 3,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  repeatCheckboxChecked: { backgroundColor: Colors.light.ink },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
-});
+const useStyles = themed(({ Colors }) =>
+  StyleSheet.create({
+    block8: { gap: Spacing.two },
+    repeatBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.4)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+    },
+    repeatDialog: {
+      width: "100%",
+      maxWidth: 340,
+      maxHeight: "85%",
+      backgroundColor: Colors.surface,
+      borderRadius: 20,
+      padding: 24,
+      gap: 12,
+    },
+    repeatDay: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      minHeight: 48,
+    },
+    repeatDone: {
+      width: "100%",
+      flexDirection: "row",
+      justifyContent: "flex-end",
+    },
+    repeatCheckbox: {
+      width: 20,
+      height: 20,
+      borderWidth: 2,
+      borderColor: Colors.ink,
+      borderRadius: 3,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    repeatCheckboxChecked: { backgroundColor: Colors.primary },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+  }),
+);

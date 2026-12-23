@@ -3,44 +3,51 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
+  Animated,
   AppState,
-  Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, {
+  Circle,
+  Defs,
+  LinearGradient,
+  Path,
+  Stop,
+} from "react-native-svg";
 import {
   AnimatedNumber,
   Motion,
   MotionSection,
   MotionPressable,
   useEntryProgress,
+  useMotionLoop,
 } from "@/components/motion";
 
 import {
   AppPage,
   BentoCard,
-  DropdownPill,
   EmptyState,
   FeedingRow,
   Button,
   IconButton,
-  ListRow,
   Notice,
   ProgressBar,
   ScreenHeader,
   SectionHeader,
-  Sheet,
+  Segmented,
   Skeleton,
   StatusLabel,
 } from "@/components/app-shell";
+import { DayTrack } from "@/components/day-track";
 import {
   agoText,
   clockParts,
   relativeDayLabel,
 } from "@/components/feed-status";
-import { Colors, IconSize, Typography } from "@/constants/theme";
+import { IconSize, Radii, themed, useTheme } from "@/constants/theme";
 import { useUnreadCount } from "@/lib/alerts";
 import { useDeviceAccess } from "@/lib/device-access";
 import {
@@ -132,6 +139,7 @@ function gapText(reason: string | null | undefined) {
 }
 
 const phoneZone = "Asia/Manila";
+const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 function graphClock(value: string) {
   return new Intl.DateTimeFormat(undefined, {
@@ -188,30 +196,141 @@ function DecorativeIcon({
   );
 }
 
-function GraphReveal({
-  children,
-  scope,
-  range,
+/** Rises under the live reading, like the logo's bubbles. Decoration only. */
+function Bubble({
+  x,
+  surface,
+  floor,
+  size,
+  duration,
+  delay,
 }: {
-  children: React.ReactNode;
-  scope: string;
-  range: GraphWindow;
+  x: number;
+  surface: number;
+  floor: number;
+  size: number;
+  duration: number;
+  delay: number;
 }) {
-  const progress = useEntryProgress(1, true, scope, 900, range);
+  const styles = useStyles();
+  const rise = useMotionLoop(duration, delay);
   return (
-    <View
-      pointerEvents="none"
+    <Animated.View
       style={[
-        StyleSheet.absoluteFill,
-        { right: undefined, width: `${progress * 100}%`, overflow: "hidden" },
+        styles.bubble,
+        {
+          left: x - size / 2,
+          width: size,
+          height: size,
+          opacity: rise.interpolate({
+            inputRange: [0, 0.15, 0.8, 1],
+            outputRange: [0, 0.7, 0.5, 0],
+          }),
+          transform: [
+            {
+              translateY: rise.interpolate({
+                inputRange: [0, 1],
+                outputRange: [floor - size, surface + size],
+              }),
+            },
+            {
+              translateX: rise.interpolate({
+                inputRange: [0, 0.3, 0.7, 1],
+                outputRange: [0, 3, -2, 1],
+              }),
+            },
+          ],
+        },
       ]}
-    >
-      {children}
+    />
+  );
+}
+
+/** Marks the newest graph point while the reading is fresh. */
+function LivePoint({ x, y }: { x: number; y: number }) {
+  const styles = useStyles();
+  const pulse = useMotionLoop(2200);
+  return (
+    <View style={[styles.livePoint, { left: x - 5, top: y - 5 }]}>
+      <Animated.View
+        style={[
+          styles.livePulse,
+          {
+            opacity: pulse.interpolate({
+              inputRange: [0, 0.05, 0.7, 1],
+              outputRange: [0, 0.5, 0, 0],
+            }),
+            transform: [
+              {
+                scale: pulse.interpolate({
+                  inputRange: [0, 0.7, 1],
+                  outputRange: [1, 3.2, 3.2],
+                }),
+              },
+            ],
+          },
+        ]}
+      />
+      <View style={styles.liveDot} />
     </View>
   );
 }
 
+const bubbles = [
+  { back: 0.05, size: 6, duration: 3600, delay: 900 },
+  { back: 0.14, size: 4, duration: 4600, delay: 2100 },
+  { back: 0.24, size: 7, duration: 5200, delay: 500 },
+  { back: 0.36, size: 4, duration: 4200, delay: 2800 },
+];
+
+function GraphReveal({
+  children,
+  scope,
+  range,
+  width,
+  live,
+}: {
+  children: React.ReactNode;
+  scope: string;
+  range: GraphWindow;
+  width: number;
+  /** Decoration on the newest point; it appears once the sweep reaches it. */
+  live: React.ReactNode;
+}) {
+  const progress = useEntryProgress(1, true, scope, 900, range);
+  return (
+    <>
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { right: undefined, width: progress * width, overflow: "hidden" },
+        ]}
+      >
+        {children}
+      </View>
+      {live ? (
+        <View
+          aria-hidden
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { opacity: Math.max(0, progress * 10 - 9) },
+          ]}
+        >
+          {live}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 export default function HomeScreen() {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
+  const { fontScale, width: screenWidth } = useWindowDimensions();
   const unread = useUnreadCount();
   const bell = (
     <IconButton
@@ -253,7 +372,6 @@ export default function HomeScreen() {
   >(null);
   const [window, setWindow] = useState<GraphWindow>("1h");
   const [inspected, setInspected] = useState(0);
-  const [rangeOpen, setRangeOpen] = useState(false);
   const [inspection, setInspection] = useState<{
     scope: string;
     open: boolean;
@@ -812,12 +930,35 @@ export default function HomeScreen() {
       ? sample.feed_percent
       : null;
   const occurrence = activeData?.next?.occurrence ?? null;
+  const lowFeed =
+    feedPercent !== null &&
+    feedFreshness === "fresh" &&
+    applied?.low_feed_threshold_pct != null &&
+    feedPercent < applied.low_feed_threshold_pct;
+  // The live point needs both a fresh reading and a valid newest bucket.
+  const lastIndex = points.length - 1;
+  const live = freshDo && points[lastIndex]?.do_mg_l != null;
+  const surfaceAt = (index: number) => {
+    const value = points[index]?.do_mg_l;
+    return value == null ? null : plotHeight * (1 - value / axisMax);
+  };
   const nextZone = occurrence
     ? (activeData?.next?.timezone ?? occurrence.timezone)
     : null;
   const nextAt = occurrence ? new Date(occurrence.at) : null;
   const nextClock =
     nextAt && nextZone ? clockParts(nextAt, "Asia/Manila") : null;
+  // The zone is spelled out only when it could be misread on this phone.
+  const nextDay =
+    occurrence && nextAt && nextZone
+      ? relativeDayLabel(nextAt, "Asia/Manila") +
+        (deviceZone === "Asia/Manila" ? "" : " · Asia/Manila") +
+        (nextZone !== "Asia/Manila"
+          ? ` · Applied schedule zone ${nextZone}; migration required`
+          : "")
+      : activeData?.next
+        ? "No upcoming feeding"
+        : "Unavailable";
   const lastAttempt = metrics
     ? metrics.configuration.current_state
     : activeData?.configuration?.current_state;
@@ -850,51 +991,15 @@ export default function HomeScreen() {
       ) : null}
 
       <View style={styles.group}>
-        <BentoCard gap={0} revealKey={scopeKey + ":oxygen"}>
-          <View style={styles.doHeader}>
-            <View style={styles.doTitle}>
-              <DecorativeIcon name="waves" color={Colors.light.textTertiary} />
-              <Text
-                accessibilityRole="header"
-                style={[Typography.supporting, { flexShrink: 1 }]}
-              >
-                Dissolved oxygen
-              </Text>
-            </View>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                minHeight: 48,
-              }}
-            >
-              <MotionPressable
-                accessibilityRole="button"
-                accessibilityLabel="Inspect readings"
-                accessibilityState={{ expanded: !!inspectionOpen }}
-                aria-expanded={!!inspectionOpen}
-                onPress={() =>
-                  setInspection({ scope: scopeKey, open: !inspectionOpen })
-                }
-                style={{
-                  minWidth: 48,
-                  minHeight: 48,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <DecorativeIcon
-                  name="crosshair"
-                  color={Colors.light.textSecondary}
-                />
-              </MotionPressable>
-              <DropdownPill
-                value={window.toUpperCase()}
-                accessibilityLabel={"Graph range, " + rangeNames[window]}
-                onPress={() => setRangeOpen(true)}
-              />
-            </View>
-          </View>
+        <BentoCard
+          tone="inverse"
+          gap={0}
+          revealKey={scopeKey + ":oxygen"}
+          style={styles.hero}
+        >
+          <Text accessibilityRole="header" style={styles.heroLabel}>
+            Dissolved oxygen
+          </Text>
           <View style={styles.readingRow}>
             <View
               accessible
@@ -907,7 +1012,11 @@ export default function HomeScreen() {
               style={styles.reading}
             >
               <AnimatedNumber
-                style={Typography.display}
+                style={[
+                  Typography.display,
+                  styles.onHero,
+                  doValue === null && styles.noReading,
+                ]}
                 decimals={1}
                 value={doValue}
                 eligible={
@@ -918,7 +1027,9 @@ export default function HomeScreen() {
                 scope={scopeKey}
               />
               {doValue !== null ? (
-                <Text style={Typography.unit}>mg/L</Text>
+                <Text style={[Typography.unit, styles.onHeroSecondary]}>
+                  mg/L
+                </Text>
               ) : null}
             </View>
             {withinLimits ? (
@@ -931,29 +1042,14 @@ export default function HomeScreen() {
               <StatusLabel kind="outdated">Outdated</StatusLabel>
             ) : null}
           </View>
-          {doStatus ? (
-            <Text style={[Typography.supporting, styles.doStatus]}>
-              {doStatus}
-            </Text>
-          ) : null}
+          {doStatus ? <Text style={styles.heroStatus}>{doStatus}</Text> : null}
           {doSensor && reporting === "overdue" ? (
-            <Text style={[Typography.supporting, styles.doStatus]}>
-              Oxygen report overdue
-            </Text>
+            <Text style={styles.heroStatus}>Oxygen report overdue</Text>
           ) : null}
           {graph && validValues.length > 0 ? (
             <>
               <View style={styles.chart}>
                 <View style={styles.graphRow}>
-                  <View
-                    style={[styles.axisLabels, { height: plotHeight + 16 }]}
-                  >
-                    <Text style={Typography.metadata}>{axisMax}</Text>
-                    <Text style={Typography.metadata}>
-                      {Math.round(axisMax / 2)}
-                    </Text>
-                    <Text style={Typography.metadata}>0</Text>
-                  </View>
                   <View
                     accessible
                     accessibilityRole="image"
@@ -975,31 +1071,76 @@ export default function HomeScreen() {
                   >
                     <View style={[styles.gridLine, { top: 0 }]} />
                     <View style={[styles.gridLine, { top: plotHeight / 2 }]} />
-                    {limitLines.map((line) => (
-                      <View
-                        key={line.name}
-                        accessibilityElementsHidden
-                        importantForAccessibility="no-hide-descendants"
-                        pointerEvents="none"
-                        style={styles.limitMark}
-                      >
-                        <View style={[styles.limitLine, { top: line.top }]} />
-                      </View>
-                    ))}
                     {plotWidth > 0 ? (
-                      <GraphReveal scope={scopeKey} range={window}>
+                      <GraphReveal
+                        scope={scopeKey}
+                        range={window}
+                        width={plotWidth}
+                        live={
+                          live ? (
+                            <>
+                              {bubbles.map(({ back, ...bubble }) => {
+                                const index = Math.round(
+                                  lastIndex * (1 - back),
+                                );
+                                const surface = surfaceAt(index);
+                                return surface === null ? null : (
+                                  <Bubble
+                                    key={back}
+                                    x={pointX(index)}
+                                    surface={surface}
+                                    floor={plotHeight}
+                                    {...bubble}
+                                  />
+                                );
+                              })}
+                              <LivePoint
+                                x={pointX(lastIndex)}
+                                y={surfaceAt(lastIndex) ?? 0}
+                              />
+                            </>
+                          ) : null
+                        }
+                      >
                         <Svg
                           width={plotWidth}
                           height={plotHeight}
                           style={StyleSheet.absoluteFill}
                           pointerEvents="none"
                         >
+                          <Defs>
+                            <LinearGradient
+                              id="water"
+                              x1="0"
+                              y1="0"
+                              x2="0"
+                              y2="1"
+                            >
+                              <Stop
+                                offset="0"
+                                stopColor={Colors.accentOnInk}
+                                stopOpacity={0.26}
+                              />
+                              <Stop
+                                offset="1"
+                                stopColor={Colors.accentOnInk}
+                                stopOpacity={0.02}
+                              />
+                            </LinearGradient>
+                          </Defs>
+                          {shape.areas.map((d, index) => (
+                            <Path
+                              key={"area-" + index}
+                              d={d}
+                              fill="url(#water)"
+                            />
+                          ))}
                           {shape.paths.map((d, index) => (
                             <Path
                               key={"line-" + index}
                               d={d}
-                              stroke={Colors.light.chartLine}
-                              strokeWidth={2}
+                              stroke={Colors.accentOnInk}
+                              strokeWidth={2.5}
                               strokeLinecap="round"
                               strokeLinejoin="round"
                               fill="none"
@@ -1011,12 +1152,23 @@ export default function HomeScreen() {
                               cx={dot.x}
                               cy={dot.y}
                               r={2.5}
-                              fill={Colors.light.chartLine}
+                              fill={Colors.accentOnInk}
                             />
                           ))}
                         </Svg>
                       </GraphReveal>
                     ) : null}
+                    {limitLines.map((line) => (
+                      <View
+                        key={line.name}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no-hide-descendants"
+                        pointerEvents="none"
+                        style={styles.limitMark}
+                      >
+                        <View style={[styles.limitLine, { top: line.top }]} />
+                      </View>
+                    ))}
                     {inspectionOpen && selectedPoint ? (
                       <View
                         pointerEvents="none"
@@ -1031,21 +1183,30 @@ export default function HomeScreen() {
                         style={[
                           styles.marker,
                           {
-                            left: pointX(selectedIndex) - 6,
+                            left: pointX(selectedIndex) - 7,
                             top:
                               plotHeight *
                                 (1 - selectedPoint.do_mg_l / axisMax) -
-                              6,
+                              7,
                           },
                         ]}
                       />
                     ) : null}
                   </View>
+                  <View
+                    style={[styles.axisLabels, { height: plotHeight + 16 }]}
+                  >
+                    <Text style={styles.axisText}>{axisMax}</Text>
+                    <Text style={styles.axisText}>
+                      {Math.round(axisMax / 2)}
+                    </Text>
+                    <Text style={styles.axisText}>0</Text>
+                  </View>
                 </View>
                 <View style={styles.axisEnds}>
                   <Text
                     accessibilityLabel={graphTime(graph.window_start)}
-                    style={[Typography.metadata, styles.axisStart]}
+                    style={[styles.axisText, styles.axisStart]}
                   >
                     {graphClock(graph.window_start)}
                   </Text>
@@ -1057,10 +1218,7 @@ export default function HomeScreen() {
                           2,
                       ).toISOString(),
                     )}
-                    style={[
-                      Typography.metadata,
-                      { flex: 1, textAlign: "center" },
-                    ]}
+                    style={[styles.axisText, { flex: 1, textAlign: "center" }]}
                   >
                     {graphClock(
                       new Date(
@@ -1072,7 +1230,7 @@ export default function HomeScreen() {
                   </Text>
                   <Text
                     accessibilityLabel={graphTime(graph.window_end)}
-                    style={[Typography.metadata, styles.axisEnd]}
+                    style={[styles.axisText, styles.axisEnd]}
                   >
                     {graphClock(graph.window_end)}
                   </Text>
@@ -1091,7 +1249,7 @@ export default function HomeScreen() {
                         <Text style={styles.inspectUnit}>mg/L</Text>
                       )}
                     </View>
-                    <Text style={styles.inspectTime}>
+                    <Text style={styles.axisText}>
                       {graphTime(
                         selectedPoint.observed_at ??
                           selectedPoint.measured_at ??
@@ -1107,12 +1265,14 @@ export default function HomeScreen() {
                   <View style={styles.inspectButtons}>
                     <IconButton
                       icon="chevron-left"
+                      color={Colors.onInk}
                       accessibilityLabel="Inspect previous graph point"
                       disabled={selectedIndex <= 0}
                       onPress={() => inspectPoint(selectedIndex - 1)}
                     />
                     <IconButton
                       icon="chevron-right"
+                      color={Colors.onInk}
                       accessibilityLabel="Inspect next graph point"
                       disabled={selectedIndex >= points.length - 1}
                       onPress={() => inspectPoint(selectedIndex + 1)}
@@ -1122,167 +1282,161 @@ export default function HomeScreen() {
               ) : null}
             </>
           ) : graph ? (
-            <Text style={[Typography.supporting, styles.graphNote]}>
+            <Text style={[styles.heroStatus, styles.graphNote]}>
               No oxygen readings in this range.
             </Text>
           ) : graphError ? (
-            <Text style={[Typography.supporting, styles.graphNote]}>
+            <Text style={[styles.heroStatus, styles.graphNote]}>
               Graph unavailable.
             </Text>
           ) : (
-            <View style={styles.graphNote}>
-              <Text accessibilityRole="text" style={Typography.supporting}>
-                Loading oxygen history…
-              </Text>
-              <Skeleton height={168} />
-            </View>
+            <Text
+              accessibilityRole="text"
+              style={[styles.heroStatus, styles.graphNote, styles.graphLoading]}
+            >
+              Loading oxygen history…
+            </Text>
           )}
+          <View style={styles.rangeRow}>
+            <View style={{ flex: 1 }}>
+              <Segmented
+                tone="dark"
+                shortLabels
+                accessibilityLabel="Graph range"
+                value={window}
+                onChange={chooseWindow}
+                options={windows.map((value) => ({
+                  value,
+                  label: value.toUpperCase(),
+                  accessibilityLabel: rangeNames[value],
+                }))}
+              />
+            </View>
+            <MotionPressable
+              accessibilityRole="button"
+              accessibilityLabel="Inspect readings"
+              accessibilityState={{ expanded: !!inspectionOpen }}
+              aria-expanded={!!inspectionOpen}
+              pressScale={0.9}
+              onPress={() =>
+                setInspection({ scope: scopeKey, open: !inspectionOpen })
+              }
+              style={[
+                styles.inspectToggle,
+                inspectionOpen && { backgroundColor: Colors.onInk },
+              ]}
+            >
+              <DecorativeIcon
+                name="crosshair"
+                color={inspectionOpen ? Colors.panel : Colors.onInk}
+              />
+            </MotionPressable>
+          </View>
         </BentoCard>
 
-        <Sheet
-          visible={rangeOpen}
-          title="Graph range"
-          onClose={() => setRangeOpen(false)}
+        <MotionSection
+          revealKey={scopeKey + ":metrics"}
+          delay={Motion.stagger}
+          style={[
+            styles.tiles,
+            (fontScale > 1.3 || screenWidth < 340) && styles.tilesStacked,
+          ]}
         >
-          <BentoCard flush>
-            {windows.map((choice, index) => (
-              <ListRow
-                key={choice}
-                divider={index > 0}
-                title={rangeNames[choice]}
-                trailing={
-                  choice === window ? (
-                    <DecorativeIcon name="check" color={Colors.light.ink} />
-                  ) : undefined
-                }
+          <View
+            accessible
+            accessibilityLabel={
+              "Feed remaining. " +
+              feedStatus +
+              (feedPercent !== null
+                ? `. ${feedPercent} percent. ${sample?.feed_remaining_g} g` +
+                  (typeof feedCapacityG === "number"
+                    ? ` of ${feedCapacityG} g capacity.`
+                    : ".") +
+                  (lowFeed ? " Low feed." : "")
+                : "")
+            }
+            style={styles.tile}
+          >
+            <Text style={styles.panelLabel}>Feed remaining</Text>
+            <View style={styles.panelValue}>
+              <Text
                 accessibilityLabel={
-                  rangeNames[choice] + (choice === window ? ", selected" : "")
+                  feedPercent === null ? "—" : String(feedPercent)
                 }
-                onPress={() => {
-                  chooseWindow(choice);
-                  setRangeOpen(false);
-                }}
-              />
-            ))}
-          </BentoCard>
-        </Sheet>
-
-        <MotionSection revealKey={scopeKey + ":metrics"} delay={Motion.stagger}>
-          <BentoCard>
-            <View
-              accessible
-              accessibilityLabel={
-                "Feed remaining. " +
-                feedStatus +
-                (feedPercent !== null
-                  ? `. ${feedPercent} percent. ${sample?.feed_remaining_g} g` +
-                    (typeof feedCapacityG === "number"
-                      ? ` of ${feedCapacityG} g capacity.`
-                      : ".")
-                  : "")
-              }
-            >
-              <View style={styles.panelLabelRow}>
-                <Lucide
-                  name="container"
-                  size={IconSize.default}
-                  color={Colors.light.textTertiary}
-                />
-                <Text style={styles.panelLabel}>Feed remaining</Text>
-              </View>
-              <View style={styles.panelValueRow}>
-                <View style={styles.panelValue}>
-                  <Text
-                    accessibilityLabel={
-                      feedPercent === null ? "—" : String(feedPercent)
-                    }
-                    style={Typography.reading}
-                  >
-                    {feedPercent === null ? (
-                      "—"
-                    ) : (
-                      <AnimatedNumber
-                        value={feedPercent}
-                        eligible={
-                          feedFreshness === "fresh" &&
-                          !activeData?.snapshotError
-                        }
-                        scope={scopeKey}
-                      />
-                    )}
-                  </Text>
-                  {feedPercent === null ? null : (
-                    <Text style={Typography.unit}>%</Text>
-                  )}
-                </View>
-                {feedPercent === null ? null : (
-                  <View style={styles.panelMeter}>
-                    <ProgressBar
-                      scope={scopeKey}
-                      value={feedPercent}
-                      animated={
-                        feedFreshness === "fresh" && !activeData?.snapshotError
-                      }
-                      accessibilityLabel="Shared-container feed remaining"
-                      accessibilityText={
-                        String(feedPercent) +
-                        "% remaining, " +
-                        (feedFreshness === "fresh"
-                          ? "fresh"
-                          : feedFreshness === "stale"
-                            ? "outdated"
-                            : "age unknown")
-                      }
-                    />
-                  </View>
-                )}
-              </View>
-              <Text style={[Typography.supporting, styles.panelSection]}>
-                {feedStatus}
-              </Text>
-            </View>
-            <View style={styles.panelDivider} />
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel="Next applied feeding. Opens Schedule."
-              onPress={() => router.push("/(tabs)/schedule")}
-            >
-              <View style={styles.panelLabelRow}>
-                <Lucide
-                  name="calendar-clock"
-                  size={IconSize.default}
-                  color={Colors.light.textTertiary}
-                />
-                <Text style={styles.panelLabel}>Next feeding</Text>
-              </View>
-              <Text style={[Typography.title, styles.panelSection]}>
-                {nextClock ? (
-                  <>
-                    {nextClock.time}
-                    {nextClock.period ? (
-                      <Text style={Typography.unit}>
-                        {" " + nextClock.period}
-                      </Text>
-                    ) : null}{" "}
-                  </>
+                style={Typography.reading}
+              >
+                {feedPercent === null ? (
+                  "—"
                 ) : (
-                  "— "
+                  <AnimatedNumber
+                    value={feedPercent}
+                    eligible={
+                      feedFreshness === "fresh" && !activeData?.snapshotError
+                    }
+                    scope={scopeKey}
+                  />
                 )}
-                <Text style={Typography.supporting}>
-                  {"· " +
-                    (occurrence && nextAt && nextZone
-                      ? relativeDayLabel(nextAt, "Asia/Manila") +
-                        " · Asia/Manila" +
-                        (nextZone !== "Asia/Manila"
-                          ? ` · Applied schedule zone ${nextZone}; migration required`
-                          : "")
-                      : activeData?.next
-                        ? "No upcoming feeding"
-                        : "Unavailable")}
-                </Text>
               </Text>
-            </Pressable>
-          </BentoCard>
+              {feedPercent === null ? null : (
+                <Text style={Typography.unit}>%</Text>
+              )}
+            </View>
+            <Text style={Typography.supporting}>{feedStatus}</Text>
+            {lowFeed ? (
+              <View style={styles.lowFeed}>
+                <StatusLabel kind="warning">Low feed</StatusLabel>
+              </View>
+            ) : null}
+            {feedPercent === null ? null : (
+              <View style={styles.tileVisual}>
+                <ProgressBar
+                  pellets
+                  low={lowFeed}
+                  scope={scopeKey}
+                  value={feedPercent}
+                  animated={
+                    feedFreshness === "fresh" && !activeData?.snapshotError
+                  }
+                  accessibilityLabel="Shared-container feed remaining"
+                  accessibilityText={
+                    String(feedPercent) +
+                    "% remaining, " +
+                    (feedFreshness === "fresh"
+                      ? "fresh"
+                      : feedFreshness === "stale"
+                        ? "outdated"
+                        : "age unknown")
+                  }
+                />
+              </View>
+            )}
+          </View>
+          <MotionPressable
+            accessibilityRole="link"
+            accessibilityLabel={`Next applied feeding, ${nextClock ? `${nextClock.time} ${nextClock.period} ${nextDay}` : nextDay}. Opens Schedule.`}
+            onPress={() => router.push("/(tabs)/schedule")}
+            style={styles.tile}
+          >
+            <Text style={styles.panelLabel}>Next feeding</Text>
+            <View style={styles.panelValue}>
+              <Text style={Typography.reading}>
+                {nextClock ? nextClock.time : "—"}
+              </Text>
+              {nextClock?.period ? (
+                <Text style={Typography.unit}>{nextClock.period}</Text>
+              ) : null}
+            </View>
+            <Text style={Typography.supporting}>{nextDay}</Text>
+            {applied ? (
+              <View style={styles.tileVisual}>
+                <DayTrack
+                  schedules={applied.schedules}
+                  timezone={applied.timezone}
+                  scope={scopeKey}
+                />
+              </View>
+            ) : null}
+          </MotionPressable>
         </MotionSection>
       </View>
 
@@ -1292,6 +1446,8 @@ export default function HomeScreen() {
         style={styles.group}
       >
         <Button
+          icon="utensils"
+          style={styles.feedNow}
           accessibilityHint={"Opens feeding for " + deviceName + "."}
           onPress={() => router.push("/feed/confirm")}
         >
@@ -1350,140 +1506,149 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  group: { gap: 12 },
-  recent: { gap: 8 },
-  doHeader: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    minHeight: 28,
-  },
-  doTitle: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    flexShrink: 1,
-  },
-  readingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 16,
-  },
-  reading: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    gap: 6,
-  },
-  doStatus: { marginTop: 4 },
-  graphNote: { marginTop: 16 },
-  chart: { marginTop: 16, paddingTop: 8 },
-  graphRow: { flexDirection: "row", gap: 8 },
-  axisLabels: {
-    width: 24,
-    marginVertical: -8,
-    justifyContent: "space-between",
-    alignItems: "flex-end",
-  },
-  plot: {
-    flex: 1,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.chartGrid,
-    overflow: "visible",
-  },
-  gridLine: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.chartGrid,
-  },
-  limitMark: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
-  limitLine: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    borderBottomWidth: 1,
-    borderStyle: "dashed",
-    borderBottomColor: Colors.light.textSecondary,
-  },
-  cursor: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: 1,
-    backgroundColor: Colors.light.ink,
-  },
-  marker: {
-    position: "absolute",
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: Colors.light.surface,
-    borderWidth: 2,
-    borderColor: Colors.light.ink,
-  },
-  axisEnds: { flexDirection: "row", marginTop: 8, paddingLeft: 32 },
-  axisStart: { flex: 1, textAlign: "left" },
-  axisEnd: { flex: 1, textAlign: "right" },
-  inspection: {
-    marginTop: 4,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  inspectText: { flex: 1, minWidth: 0 },
-  inspectButtons: { flexDirection: "row", marginRight: -12 },
-  inspectValueRow: { flexDirection: "row", alignItems: "baseline", gap: 4 },
-  inspectValue: {
-    ...Typography.cardTitle,
-    fontVariant: ["tabular-nums"],
-    flexShrink: 1,
-  },
-  inspectUnit: { ...Typography.label, color: Colors.light.textSecondary },
-  inspectTime: {
-    ...Typography.metadata,
-    color: Colors.light.textSecondary,
-  },
-  tiles: { flexDirection: "row", gap: 12 },
-  tilesStacked: { flexDirection: "column" },
-  tile: { flex: 1, minWidth: 0 },
-  panelLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  panelLabel: {
-    ...Typography.label,
-    color: Colors.light.textSecondary,
-    flex: 1,
-  },
-  panelValueRow: {
-    marginTop: 8,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  panelValue: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    gap: 4,
-    flexShrink: 1,
-  },
-  panelMeter: { width: 84 },
-  panelSection: { marginTop: 8 },
-  panelDivider: {
-    borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
-    marginVertical: 8,
-  },
-});
+const useStyles = themed(({ Colors, Typography }) =>
+  StyleSheet.create({
+    group: { gap: 12 },
+    recent: { gap: 8, marginTop: 8 },
+    hero: { overflow: "hidden" },
+    onHero: { color: Colors.onInk },
+    onHeroSecondary: { color: Colors.onInkSecondary },
+    // Same line height as a reading, so the card does not jump when one arrives.
+    noReading: { fontSize: 32, color: Colors.onInkSecondary },
+    heroLabel: {
+      ...Typography.label,
+      color: Colors.onInkSecondary,
+    },
+    heroStatus: {
+      ...Typography.supporting,
+      color: Colors.onInkSecondary,
+    },
+    readingRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    reading: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "baseline",
+      gap: 8,
+    },
+    graphNote: { marginTop: 16 },
+    graphLoading: { minHeight: 180 },
+    chart: { marginTop: 16 },
+    graphRow: { flexDirection: "row" },
+    axisLabels: {
+      width: 28,
+      marginVertical: -8,
+      justifyContent: "space-between",
+      alignItems: "flex-end",
+    },
+    axisText: { ...Typography.metadata, color: Colors.onInkSecondary },
+    // The water runs off the card's left edge; the right gutter holds the scale.
+    plot: { flex: 1, marginLeft: -16, overflow: "visible" },
+    gridLine: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.onInkLine,
+    },
+    limitMark: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
+    limitLine: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      borderBottomWidth: 1,
+      borderStyle: "dashed",
+      borderBottomColor: Colors.onInkSecondary,
+    },
+    bubble: {
+      position: "absolute",
+      top: 0,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.onInk,
+    },
+    livePoint: { position: "absolute", width: 10, height: 10 },
+    livePulse: {
+      ...StyleSheet.absoluteFill,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.accentOnInk,
+    },
+    liveDot: {
+      ...StyleSheet.absoluteFill,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.onInk,
+    },
+    cursor: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      width: 1,
+      backgroundColor: Colors.onInk,
+    },
+    marker: {
+      position: "absolute",
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      backgroundColor: Colors.panel,
+      borderWidth: 3,
+      borderColor: Colors.onInk,
+    },
+    axisEnds: { flexDirection: "row", marginTop: 8, paddingRight: 28 },
+    axisStart: { flex: 1, textAlign: "left" },
+    axisEnd: { flex: 1, textAlign: "right" },
+    rangeRow: {
+      marginTop: 12,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    inspectToggle: {
+      width: 48,
+      height: 48,
+      borderRadius: Radii.control,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: Colors.onInkLine,
+    },
+    inspection: {
+      marginTop: 8,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    inspectText: { flex: 1, minWidth: 0 },
+    inspectButtons: { flexDirection: "row", marginRight: -12 },
+    inspectValueRow: { flexDirection: "row", alignItems: "baseline", gap: 4 },
+    inspectValue: {
+      ...Typography.title,
+      color: Colors.onInk,
+      flexShrink: 1,
+    },
+    inspectUnit: { ...Typography.label, color: Colors.onInkSecondary },
+    tiles: { flexDirection: "row", gap: 12 },
+    tilesStacked: { flexDirection: "column" },
+    tile: {
+      flex: 1,
+      minWidth: 0,
+      padding: 16,
+      borderRadius: Radii.card,
+      backgroundColor: Colors.surface,
+    },
+    panelLabel: { ...Typography.label, color: Colors.textSecondary },
+    panelValue: {
+      marginTop: 4,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "baseline",
+      gap: 4,
+    },
+    lowFeed: { marginTop: 8 },
+    tileVisual: { marginTop: "auto", paddingTop: 12 },
+    feedNow: { minHeight: 52 },
+  }),
+);

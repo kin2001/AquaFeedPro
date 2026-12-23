@@ -1,5 +1,27 @@
 # Motion integration
 
+## 2026-12-23 owner refinement: Mono Ink, second edition
+
+Adds to the current authority below; its timings and rules still apply unless listed here.
+
+- **Press:** buttons, tiles and summary cards scale to 0.97 (icon buttons to 0.9) over the
+  existing 120ms and never delay the action.
+- **Selection:** segmented controls slide one thumb over 260ms. Switches stretch their thumb
+  while moving.
+- **Tabs:** the outgoing page shrinks to 94% and fades to half as the next one slides in, in
+  step with a dock scrub. The dock icon lifts slightly as the selection reaches it.
+- **Live reading:** a pulsing dot and rising bubbles loop only while the newest oxygen reading
+  is fresh and valid. They appear after the graph reveal finishes and are hidden from
+  assistive technology.
+- **Reveals:** feed pellets fill from the bottom; the day track draws up to the current time.
+- **Opening:** once per app start, `LaunchIntro` continues from the native splash. The logo's
+  fish dives, leaps out and settles, its bubbles rise, and the large bubble grows into the page
+  colour (in dark it fades from white on the way, so there is no flash). About 1.8s; a tap skips to the hand-over. The app loads underneath, and `MotionPause`
+  holds its entrances so they play as the cover clears. A slow start keeps the logo and shows
+  the restore status. Later loads (retry, changed installation) keep the plain loading screen.
+- **Reduced motion:** every item above settles at once and no loop runs. The same applies to
+  loops while the page is hidden.
+
 ## Current authority: approved expressive revision (2026-11-02)
 
 The [expressive specification](superpowers/specs/2026-11-02-expressive-motion-design.md),

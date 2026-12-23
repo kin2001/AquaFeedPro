@@ -3,7 +3,7 @@ import { Lucide } from "@react-native-vector-icons/lucide";
 import { useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
-import { Colors, InterFamilies, Radii, Typography } from "@/constants/theme";
+import { InterFamilies, Radii, themed, useTheme } from "@/constants/theme";
 
 const statuses = [
   { value: "all", label: "Every day" },
@@ -20,6 +20,8 @@ export function ScheduleRepeatSelect({
   value: RepeatPreset;
   onChange: (value: RepeatPreset) => void;
 }) {
+  const { dark, Colors, Typography } = useTheme();
+  const styles = useStyles();
   const menu = useRef<MenuComponentRef>(null);
   const [controlWidth, setControlWidth] = useState<number>();
   const selected = statuses.find((option) => option.value === value)!;
@@ -28,7 +30,7 @@ export function ScheduleRepeatSelect({
     if (option) onChange(option.value);
   };
   const chevron = (
-    <Lucide name="chevron-down" size={18} color={Colors.light.textSecondary} />
+    <Lucide name="chevron-down" size={18} color={Colors.textSecondary} />
   );
 
   if (Platform.OS === "web") {
@@ -42,10 +44,10 @@ export function ScheduleRepeatSelect({
             width: "100%",
             minHeight: 48,
             padding: "12px 40px 12px 12px",
-            border: `1px solid ${Colors.light.controlBorder}`,
+            border: `1px solid ${Colors.controlBorder}`,
             borderRadius: Radii.control,
-            backgroundColor: Colors.light.surface,
-            color: Colors.light.ink,
+            backgroundColor: Colors.surface,
+            color: Colors.ink,
             fontFamily: InterFamilies.regular,
             fontSize: 16,
             appearance: "none",
@@ -74,7 +76,7 @@ export function ScheduleRepeatSelect({
       <MenuView
         ref={menu}
         style={{ width: "100%" }}
-        colorScheme="light"
+        colorScheme={dark ? "dark" : "light"}
         onPressAction={({ nativeEvent }) => choose(nativeEvent.event)}
         actions={statuses.map((option) => ({
           id: option.value,
@@ -105,24 +107,26 @@ export function ScheduleRepeatSelect({
   );
 }
 
-const styles = StyleSheet.create({
-  control: {
-    width: "100%",
-    minHeight: 48,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: Colors.light.controlBorder,
-    borderRadius: Radii.control,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  chevron: {
-    position: "absolute",
-    right: 12,
-    top: 0,
-    bottom: 0,
-    justifyContent: "center",
-  },
-});
+const useStyles = themed(({ Colors }) =>
+  StyleSheet.create({
+    control: {
+      width: "100%",
+      minHeight: 48,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: Colors.controlBorder,
+      borderRadius: Radii.control,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    chevron: {
+      position: "absolute",
+      right: 12,
+      top: 0,
+      bottom: 0,
+      justifyContent: "center",
+    },
+  }),
+);

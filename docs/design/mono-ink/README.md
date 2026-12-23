@@ -3,6 +3,9 @@
 This folder is the visual source of truth for the mobile app redesign tracked in Linear
 ART-56 and its sub-issues. Every screen issue names one file here. Match it exactly.
 
+> First edition. The app moved on with the December 23, 2026 revision; see `DESIGN.md` section 2
+> for current colours, sizes and components.
+
 Exported October 12, 2026 from the owner's Claude Design canvas
 (<https://claude.ai/artifact/WnqsgsnHGkZY7fvLuEBAyx>, version `1791793011-1a2b`).
 The only edits made to the export: image URLs point at `assets/`, links point at the
@@ -56,7 +59,7 @@ specification. Read the file top to bottom; it is in screen order.
 | `display: grid; grid-template-columns: repeat(N, minmax(0, 1fr))` | `flexDirection: "row"` and each child `flex: 1, minWidth: 0` |
 | `gap`, `padding`, `margin`, negative margins | same property names and numbers |
 | `padding: A B C D` | `paddingTop: A, paddingRight: B, paddingBottom: C, paddingLeft: D` |
-| `border: 1px solid #X` | `borderWidth: 1, borderColor: …` using a `Colors.light.*` token |
+| `border: 1px solid #X` | `borderWidth: 1, borderColor: …` using a `Colors.*` token from `useTheme()` |
 | `border-top: 1px solid #X` | `borderTopWidth: 1, borderTopColor: …` |
 | `border-radius: 999px` | `Radii.pill` |
 | `flex: none` | `flexShrink: 0` |
@@ -67,7 +70,7 @@ specification. Read the file top to bottom; it is in screen order.
 | `aria-label`, `aria-checked`, `aria-expanded` | `accessibilityLabel`, `accessibilityState={{ checked / expanded }}` |
 | `white-space: nowrap` spans | ignore; let text wrap |
 | `cursor`, `text-decoration`, `box-sizing`, `list-style`, `margin: 0` resets, `:hover` | web only; ignore |
-| Any `#RRGGBB` | the `Colors.light.*` token with that value. Never a literal in a screen. |
+| Any `#RRGGBB` | the `Colors.*` token from `useTheme()` with that light value; styles go through `themed()`. Never a literal in a screen. |
 
 Colour tokens (all in `mobile/src/constants/theme.ts`):
 

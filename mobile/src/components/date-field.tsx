@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { MotionPressable } from "@/components/motion";
-import { Colors, Radii, Typography } from "@/constants/theme";
+import { Radii, themed, useTheme } from "@/constants/theme";
 
 // Calendar dates stay in local time; converting to ISO would shift some days.
 export function calendarDate(value: string): Date | undefined {
@@ -32,6 +32,8 @@ export function DateField({
   maximum?: string;
   onChange: (value: string) => void;
 }) {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(false);
   const selected = calendarDate(value);
@@ -53,11 +55,7 @@ export function DateField({
       >
         {display}
       </Text>
-      <Lucide
-        name="calendar-days"
-        size={18}
-        color={Colors.light.textSecondary}
-      />
+      <Lucide name="calendar-days" size={18} color={Colors.textSecondary} />
     </>
   );
 
@@ -113,7 +111,7 @@ export function DateField({
           }
           minimumDate={calendarDate(minimum ?? "")}
           maximumDate={calendarDate(maximum ?? "")}
-          accentColor={Colors.light.ink}
+          accentColor={Colors.primary}
           onChange={(event, date) => {
             setOpen(false);
             if (event.type === "set" && date) onChange(calendarDateValue(date));
@@ -124,32 +122,34 @@ export function DateField({
   );
 }
 
-const styles = StyleSheet.create({
-  field: { flex: 1, minWidth: 0, gap: 8 },
-  control: {
-    minHeight: 48,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: Colors.light.controlBorder,
-    borderRadius: Radii.control,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  content: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  selected: { color: Colors.light.ink },
-  dateText: { flexShrink: 1 },
-  focused: {
-    borderColor: Colors.light.ink,
-    outlineWidth: 2,
-    outlineStyle: "solid",
-    outlineColor: Colors.light.ink,
-  },
-});
+const useStyles = themed(({ Colors }) =>
+  StyleSheet.create({
+    field: { flex: 1, minWidth: 0, gap: 8 },
+    control: {
+      minHeight: 48,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: Colors.controlBorder,
+      borderRadius: Radii.control,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    content: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    selected: { color: Colors.ink },
+    dateText: { flexShrink: 1 },
+    focused: {
+      borderColor: Colors.ink,
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: Colors.ink,
+    },
+  }),
+);

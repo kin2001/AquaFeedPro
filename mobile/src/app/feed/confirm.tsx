@@ -17,7 +17,7 @@ import {
   TextField,
 } from "@/components/app-shell";
 import { statusKind } from "@/components/feed-status";
-import { Colors, Typography } from "@/constants/theme";
+import { themed, useTheme } from "@/constants/theme";
 import {
   useDeviceUpdates,
   type DeviceUpdateReadContext,
@@ -125,6 +125,8 @@ function DoseControl({
   onChange: (next: LegDose) => void;
   disabled?: boolean;
 }) {
+  const { Typography } = useTheme();
+  const styles = useStyles();
   if (capability.doseModes.includes("grams")) {
     return (
       <TextField
@@ -168,6 +170,8 @@ function DoseControl({
 }
 
 export default function FeedConfirmationScreen() {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
   const {
     installationId,
     scopeRevision,
@@ -805,7 +809,7 @@ export default function FeedConfirmationScreen() {
                     accessibilityRole="header"
                     style={[
                       Typography.overline,
-                      { color: Colors.light.textSecondary },
+                      { color: Colors.textSecondary },
                     ]}
                   >
                     You are about to send
@@ -944,6 +948,11 @@ export default function FeedConfirmationScreen() {
                         ? "circle-dashed"
                         : statusIcons[statusKind(result.status)]
                     }
+                    iconStatus={
+                      result.status === "not_started"
+                        ? undefined
+                        : statusKind(result.status)
+                    }
                     title={`Nozzle ${result.nozzle_number} · ${resultStatus(result.status)}`}
                     lines={[
                       requested,
@@ -998,31 +1007,33 @@ async function checkSavedStatus(installationId: string, deviceId: string) {
   return reconcileManualFeed(installationId, deviceId, saved.idempotency_key);
 }
 
-const styles = StyleSheet.create({
-  top12: { marginTop: 12 },
-  top16: { marginTop: 16 },
-  top24: { marginTop: 24 },
-  nozzles: { marginTop: 24, gap: 8 },
-  doseField: { gap: 8 },
-  choiceRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  summaryRows: { marginTop: 4 },
-  summaryInvalid: {
-    ...Typography.supporting,
-    color: Colors.light.ink,
-    paddingVertical: 12,
-  },
-  progressHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    paddingTop: 16,
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-  },
-  progressFooter: {
-    padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
-  },
-});
+const useStyles = themed(({ Colors, Typography }) =>
+  StyleSheet.create({
+    top12: { marginTop: 12 },
+    top16: { marginTop: 16 },
+    top24: { marginTop: 24 },
+    nozzles: { marginTop: 24, gap: 8 },
+    doseField: { gap: 8 },
+    choiceRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    summaryRows: { marginTop: 4 },
+    summaryInvalid: {
+      ...Typography.supporting,
+      color: Colors.ink,
+      paddingVertical: 12,
+    },
+    progressHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      paddingTop: 16,
+      paddingHorizontal: 16,
+      paddingBottom: 12,
+    },
+    progressFooter: {
+      padding: 16,
+      borderTopWidth: 1,
+      borderTopColor: Colors.border,
+    },
+  }),
+);

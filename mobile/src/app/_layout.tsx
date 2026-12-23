@@ -9,8 +9,15 @@ import {
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useMemo, type ReactNode } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import * as SystemUI from "expo-system-ui";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  ActivityIndicator,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import {
   AppIcon,
@@ -19,7 +26,7 @@ import {
   Notice,
   ScreenHeader,
 } from "@/components/app-shell";
-import { Colors, Spacing, Typography } from "@/constants/theme";
+import { Spacing, themed, useTheme } from "@/constants/theme";
 import { DeviceAccessProvider, useDeviceAccess } from "@/lib/device-access";
 import { subscribeDeviceUpdates } from "@/lib/device-changes";
 import {
@@ -28,7 +35,13 @@ import {
   type DeviceUpdateScope,
 } from "@/lib/device-updates";
 import { NotificationController } from "@/lib/notification-controller";
-import { Motion, MotionProvider, useReducedMotion } from "@/components/motion";
+import { LaunchIntro, type LaunchStage } from "@/components/launch-intro";
+import {
+  Motion,
+  MotionPause,
+  MotionProvider,
+  useReducedMotion,
+} from "@/components/motion";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -48,12 +61,6 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      void SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, fontError]);
-
   if (!fontsLoaded && !fontError) {
     return null;
   }
@@ -63,11 +70,39 @@ export default function RootLayout() {
       <DeviceAccessProvider>
         <RootDeviceUpdates>
           <NotificationController />
-          <StatusBar style="dark" />
-          <RootNavigator />
+          <SystemChrome />
+          <Opening>
+            <RootNavigator />
+          </Opening>
         </RootDeviceUpdates>
       </DeviceAccessProvider>
     </MotionProvider>
+  );
+}
+
+/** The parts around the app: status bar, window background and browser controls. */
+function SystemChrome() {
+  const { dark, Colors } = useTheme();
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(Colors.background);
+    if (Platform.OS === "web") {
+      document.documentElement.style.colorScheme = dark ? "dark" : "light";
+    }
+  }, [dark, Colors]);
+  return <StatusBar style={dark ? "light" : "dark"} />;
+}
+
+/** Plays the logo once per app start while the app loads underneath it. */
+function Opening({ children }: { children: ReactNode }) {
+  const { phase } = useDeviceAccess();
+  const [stage, setStage] = useState<LaunchStage>("covered");
+  return (
+    <>
+      <MotionPause paused={stage === "covered"}>{children}</MotionPause>
+      {stage === "open" ? null : (
+        <LaunchIntro ready={phase !== "loading"} onStage={setStage} />
+      )}
+    </>
   );
 }
 
@@ -114,6 +149,8 @@ function RootDeviceUpdates({ children }: { children: ReactNode }) {
 }
 
 function RootNavigator() {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
   const reduced = useReducedMotion();
   const { phase, bootstrapError, retryBootstrap } = useDeviceAccess();
   if (phase === "loading") {
@@ -124,7 +161,7 @@ function RootNavigator() {
           AquaFeed Pro
         </Text>
         <View style={styles.launchStatus}>
-          <ActivityIndicator size="small" color={Colors.light.ink} />
+          <ActivityIndicator size="small" color={Colors.ink} />
           <Text style={Typography.supporting}>
             Restoring this installation securely.
           </Text>
@@ -151,7 +188,7 @@ function RootNavigator() {
         headerShown: false,
         animation: reduced ? "none" : "slide_from_right",
         animationDuration: Motion.transition,
-        contentStyle: { backgroundColor: Colors.light.background },
+        contentStyle: { backgroundColor: Colors.background },
       }}
     >
       <Stack.Screen name="(tabs)" />
@@ -168,25 +205,27 @@ function RootNavigator() {
   );
 }
 
-const styles = StyleSheet.create({
-  launch: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.page,
-    paddingBottom: 120,
-    backgroundColor: Colors.light.background,
-  },
-  launchTitle: {
-    ...Typography.title,
-    marginTop: Spacing.four,
-    textAlign: "center",
-  },
-  launchStatus: {
-    marginTop: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.two,
-  },
-});
+const useStyles = themed(({ Colors, Typography }) =>
+  StyleSheet.create({
+    launch: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: Spacing.page,
+      paddingBottom: 120,
+      backgroundColor: Colors.background,
+    },
+    launchTitle: {
+      ...Typography.title,
+      marginTop: Spacing.four,
+      textAlign: "center",
+    },
+    launchStatus: {
+      marginTop: 12,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: Spacing.two,
+    },
+  }),
+);

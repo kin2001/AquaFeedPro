@@ -29,7 +29,7 @@ import {
   Toggle,
 } from "@/components/app-shell";
 import type { ButtonVariant, StatusKind } from "@/components/bento-kit";
-import { Colors, Spacing, Typography } from "@/constants/theme";
+import { Spacing, themed, useTheme } from "@/constants/theme";
 
 const buttonVariants: ButtonVariant[] = [
   "primary",
@@ -71,6 +71,8 @@ export default function ComponentPreviewRoute() {
 }
 
 function ComponentPreviewScreen() {
+  const { Typography } = useTheme();
+  const styles = useStyles();
   const [pressCount, setPressCount] = useState(0);
   const [deviceName, setDeviceName] = useState("");
   const [amount, setAmount] = useState("50");
@@ -521,35 +523,37 @@ function ComponentPreviewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.three,
-  },
-  wrap: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.two,
-  },
-  keyValueCard: {
-    paddingVertical: Spacing.one,
-  },
-  statRow: {
-    flexDirection: "row",
-    gap: Spacing.cardGap,
-  },
-  statTile: {
-    flex: 1,
-    minWidth: 0,
-  },
-  onInk: {
-    color: Colors.light.onInk,
-  },
-  onInkSecondary: {
-    color: Colors.light.onInkSecondary,
-  },
-  inverseAction: {
-    marginTop: Spacing.cardGap,
-  },
-});
+const useStyles = themed(({ Colors }) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.three,
+    },
+    wrap: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: Spacing.two,
+    },
+    keyValueCard: {
+      paddingVertical: Spacing.one,
+    },
+    statRow: {
+      flexDirection: "row",
+      gap: Spacing.cardGap,
+    },
+    statTile: {
+      flex: 1,
+      minWidth: 0,
+    },
+    onInk: {
+      color: Colors.onInk,
+    },
+    onInkSecondary: {
+      color: Colors.onInkSecondary,
+    },
+    inverseAction: {
+      marginTop: Spacing.cardGap,
+    },
+  }),
+);

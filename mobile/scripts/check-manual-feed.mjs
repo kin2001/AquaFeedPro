@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import ts from "typescript";
+import { themeMock } from "./theme-mock.mjs";
 
 const installationId = "11111111-1111-4111-8111-111111111111";
 const otherInstallationId = "22222222-2222-4222-8222-222222222222";
@@ -930,7 +931,7 @@ vm.runInNewContext(
           statusIcons: { completed: "check" },
         },
         "@/components/feed-status": { statusKind: (status) => status },
-        "@/constants/theme": { Colors: { light: {} }, Typography: {} },
+        "@/constants/theme": themeMock,
         "@/lib/device-access": { useDeviceAccess: () => uiAccess },
         "@/lib/device-updates": { useDeviceUpdates: () => null },
         "@/lib/manual-feed": uiServices,
@@ -1137,15 +1138,6 @@ const editorSource = await readFile(
   "utf8",
 );
 const editorExports = {};
-const scheduleEditorTheme = {
-  Colors: { light: {} },
-  Spacing: {},
-  Typography: {},
-};
-assert.ok(
-  scheduleEditorTheme.Colors?.light,
-  "manual_feed_mock_supports_schedule_editor_theme",
-);
 let editorWrites = [];
 let rejectEditorSave;
 const editorConfiguration = {
@@ -1194,7 +1186,7 @@ vm.runInNewContext(
           pickerDate: () => new Date(0),
           zoneOffsetLabel: () => "UTC+8",
         },
-        "@/constants/theme": scheduleEditorTheme,
+        "@/constants/theme": themeMock,
         "@/lib/device-access": { useDeviceAccess: () => uiAccess },
         "@/lib/device-access-state": {
           sameDeviceRequestScope: (a, b) =>
@@ -1350,8 +1342,9 @@ vm.runInNewContext(
           Toggle: "Toggle",
           IconButton: "IconButton",
         },
+        "@/components/day-track": { DayTrack: "DayTrack" },
         "@/components/feed-status": { displayTime: (time) => time },
-        "@/constants/theme": { Colors: { light: {} }, Typography: {} },
+        "@/constants/theme": themeMock,
         "@/lib/device-access": { useDeviceAccess: () => uiAccess },
         "@/lib/device-updates": { useDeviceUpdates: () => null },
         "@/lib/device-access-state": {

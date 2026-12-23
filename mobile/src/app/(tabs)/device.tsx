@@ -13,11 +13,13 @@ import {
   Notice,
   ScreenHeader,
   SectionHeader,
+  Segmented,
   Skeleton,
   StatusLabel,
 } from "@/components/app-shell";
 import { MotionSection } from "@/components/motion";
 import { Spacing } from "@/constants/theme";
+import { setAppearance, useAppearance } from "@/lib/appearance";
 import { useDeviceAccess, type DeviceRecord } from "@/lib/device-access";
 import { useDeviceUpdates } from "@/lib/device-updates";
 import { readConfiguration, type ConfigurationRead } from "@/lib/schedules";
@@ -38,7 +40,18 @@ function oxygenText(low: number | null, high: number | null) {
   return "Off";
 }
 
+const appearances = [
+  {
+    value: "system",
+    label: "Default",
+    accessibilityLabel: "Default, same as your phone",
+  },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+] as const;
+
 export default function DeviceScreen() {
+  const appearance = useAppearance();
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const {
@@ -370,9 +383,24 @@ export default function DeviceScreen() {
       ) : null}
 
       <MotionSection
+        key="appearance"
+        revealKey={installationId + ":appearance"}
+        delay={110}
+        style={styles.section}
+      >
+        <SectionHeader title="Appearance" />
+        <Segmented
+          options={appearances}
+          value={appearance}
+          onChange={setAppearance}
+          accessibilityLabel="Appearance"
+        />
+      </MotionSection>
+
+      <MotionSection
         key="about"
         revealKey={installationId + ":about"}
-        delay={110}
+        delay={165}
         style={styles.section}
       >
         <SectionHeader title="About" />

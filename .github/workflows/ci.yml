@@ -41,6 +41,7 @@ jobs:
       - run: node scripts/check-device-updates.mjs
       - run: node scripts/check-review-connectivity.mjs
       - run: node scripts/check-device-access.mjs
+      - run: node scripts/check-appearance.mjs
       - run: node scripts/check-motion.mjs
       - run: node scripts/check-feed-status.mjs
       - run: node scripts/check-t08-dashboard.mjs
