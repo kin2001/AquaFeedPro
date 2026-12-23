@@ -15,9 +15,13 @@ import {
 import Svg, { Path } from "react-native-svg";
 
 import { useReducedMotion } from "./motion";
-import { Colors, Spacing, Typography } from "@/constants/theme";
+import { Spacing, themes, useTheme } from "@/constants/theme";
 
 export type LaunchStage = "covered" | "revealing" | "open";
+
+// The native splash is black in both themes, so the cover and the logo are too.
+const splashInk = "#18181B";
+const logoWhite = "#F4F4F5";
 
 // Traced from assets/images/splash-icon.png on its 1024 grid. The native splash shows that
 // picture 200 wide on the same black, so the first frame here matches it exactly.
@@ -64,6 +68,7 @@ export function LaunchIntro({
   ready: boolean;
   onStage: Dispatch<LaunchStage>;
 }) {
+  const { dark, Colors } = useTheme();
   const reduced = useReducedMotion();
   const { width, height } = useWindowDimensions();
   const [played, setPlayed] = useState(false);
@@ -141,7 +146,7 @@ export function LaunchIntro({
     <Animated.View
       style={[StyleSheet.absoluteFill, styles.cover, { opacity: cover }]}
     >
-      <StatusBar style={leaving ? "dark" : "light"} />
+      <StatusBar style={leaving && !dark ? "dark" : "light"} />
       <Pressable
         accessible={false}
         onPress={() => setPlayed(true)}
@@ -208,11 +213,7 @@ export function LaunchIntro({
             ]}
           >
             <Svg width={size} height={size} viewBox="0 0 1024 1024">
-              <Path
-                d={fish}
-                fill={Colors.light.background}
-                fillRule="evenodd"
-              />
+              <Path d={fish} fill={logoWhite} fillRule="evenodd" />
             </Svg>
           </Animated.View>
           <Svg
@@ -221,7 +222,7 @@ export function LaunchIntro({
             viewBox="-512 512 2048 1024"
             style={styles.water}
           >
-            <Path d={water} fill={Colors.light.primary} />
+            <Path d={water} fill={splashInk} />
           </Svg>
           <Animated.View
             style={[
@@ -246,7 +247,7 @@ export function LaunchIntro({
             ]}
           >
             <Svg width={size} height={size} viewBox="0 0 1024 1024">
-              <Path d={wave} fill={Colors.light.background} />
+              <Path d={wave} fill={logoWhite} />
             </Svg>
           </Animated.View>
           {[bigBubble, smallBubble].map((bubble, index) => (
@@ -277,6 +278,8 @@ export function LaunchIntro({
             style={[
               circle(bigBubble.x, bigBubble.y, floodSize / 2 / unit),
               {
+                overflow: "hidden",
+                backgroundColor: Colors.background,
                 opacity: flood.interpolate({
                   inputRange: [0, 0.001, 1],
                   outputRange: [0, 1, 1],
@@ -291,7 +294,22 @@ export function LaunchIntro({
                 ],
               },
             ]}
-          />
+          >
+            {/* The bubble leaves white and turns into the page colour on its way out. */}
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  backgroundColor: logoWhite,
+                  opacity: flood.interpolate({
+                    inputRange: [0, 0.15, 0.6],
+                    outputRange: [1, 1, 0],
+                    extrapolate: "clamp",
+                  }),
+                },
+              ]}
+            />
+          </Animated.View>
         </View>
         <Animated.View
           style={[
@@ -320,7 +338,7 @@ export function LaunchIntro({
           </Text>
           {settled && !ready ? (
             <View style={styles.status}>
-              <ActivityIndicator size="small" color={Colors.light.onInk} />
+              <ActivityIndicator size="small" color={logoWhite} />
               <Text style={styles.statusText}>
                 Restoring this installation securely.
               </Text>
@@ -339,11 +357,11 @@ const circle = (x: number, y: number, radius: number) => ({
   width: 2 * radius * unit,
   height: 2 * radius * unit,
   borderRadius: radius * unit,
-  backgroundColor: Colors.light.background,
+  backgroundColor: logoWhite,
 });
 
 const styles = StyleSheet.create({
-  cover: { backgroundColor: Colors.light.primary, overflow: "hidden" },
+  cover: { backgroundColor: splashInk, overflow: "hidden" },
   stage: { flex: 1, alignItems: "center", justifyContent: "center" },
   logo: { width: size, height: size },
   water: { position: "absolute", left: -size / 2, top: size / 2 },
@@ -356,11 +374,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.three,
   },
-  name: { ...Typography.title, color: Colors.light.onInk },
+  name: { ...themes.dark.Typography.title },
   status: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   statusText: {
-    ...Typography.supporting,
-    color: Colors.light.onInkSecondary,
+    ...themes.dark.Typography.supporting,
     flexShrink: 1,
   },
 });

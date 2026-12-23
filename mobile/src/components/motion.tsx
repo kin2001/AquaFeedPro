@@ -30,7 +30,7 @@ import {
   type TextProps,
 } from "react-native";
 import { useIsFocused } from "expo-router";
-import { Colors } from "@/constants/theme";
+import { useTheme } from "@/constants/theme";
 
 export const Motion = {
   press: 120,
@@ -378,6 +378,7 @@ export function MotionScrollView({
   refreshLabel?: string;
   refreshKey?: string;
 }) {
+  const { Colors } = useTheme();
   const content = useRef<React.ComponentRef<typeof View>>(null);
   const [checks] = useState(() => new Set<() => void>());
   const [seen] = useState(() => new Set<string>());
@@ -518,7 +519,7 @@ export function MotionScrollView({
                 accessibilityLiveRegion="polite"
                 style={{
                   textAlign: "center",
-                  color: Colors.light.textSecondary,
+                  color: Colors.textSecondary,
                 }}
               >
                 {refreshing ? "Refreshing…" : "Release to refresh"}
@@ -696,12 +697,13 @@ export const MotionPressable = forwardRef<
   },
   ref,
 ) {
+  const { Colors } = useTheme();
   const [pressed, setPressed] = useState(false);
   const reduced = useReducedMotion();
   const progress = useMotionValue(pressed && !disabled ? 1 : 0, Motion.press);
   const base = StyleSheet.flatten(style);
-  const onInk = base?.backgroundColor === Colors.light.primary;
-  const pressedOpacity = onInk ? 0.12 : 0.05;
+  const filled = base?.backgroundColor === Colors.primary;
+  const pressedOpacity = filled ? 0.12 : 0.05;
   return (
     <AnimatedPressable
       {...props}
@@ -750,7 +752,7 @@ export const MotionPressable = forwardRef<
           StyleSheet.absoluteFill,
           {
             borderRadius: base?.borderRadius,
-            backgroundColor: onInk ? Colors.light.onInk : Colors.light.ink,
+            backgroundColor: filled ? Colors.onPrimary : Colors.ink,
             opacity: disabled
               ? 0
               : reduced

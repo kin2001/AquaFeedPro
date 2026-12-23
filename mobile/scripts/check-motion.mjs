@@ -297,7 +297,9 @@ assert.match(
   /revealKey=\{installationId \+ ":feeders"\}/,
   "first Settings feeder group participates in focus card choreography",
 );
-const theme = load("../src/constants/theme.ts");
+const theme = load("../src/constants/theme.ts", {
+  "@/lib/appearance": { useScheme: () => "light" },
+});
 const motion = load("../src/components/motion.tsx", {
   "@/constants/theme": theme,
 });
@@ -2289,7 +2291,7 @@ const readingStat = kit.Stat({
 });
 assert.equal(
   nodes(readingStat, "text").find(
-    (node) => node.props.style === theme.Typography.reading,
+    (node) => node.props.style === theme.themes.light.Typography.reading,
   ).props.accessibilityLabel,
   "45",
   "the outer stat Text retains its actual semantic value",

@@ -1,9 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 
-import { Colors, InterFamilies } from "@/constants/theme";
+import { InterFamilies, themed, useTheme } from "@/constants/theme";
 
-const ink = Colors.light;
 const ticks = Array.from({ length: 12 }, (_, index) => index);
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
@@ -18,6 +17,8 @@ export function ScheduleTimePicker({
   onCancel: () => void;
   onConfirm: (time: string) => void;
 }) {
+  const { Colors: ink } = useTheme();
+  const styles = useStyles();
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const [hour, setHour] = useState(() => Number(value.slice(0, 2)));
@@ -99,7 +100,7 @@ export function ScheduleTimePicker({
           ...styles.number,
           left: `${50 + Math.sin(radians) * distance}%`,
           top: `${50 - Math.cos(radians) * distance}%`,
-          color: selected ? ink.onInk : ink.ink,
+          color: selected ? ink.onPrimary : ink.ink,
           background: selected ? ink.ink : "transparent",
         }}
       >
@@ -207,101 +208,104 @@ export function ScheduleTimePicker({
   );
 }
 
-const styles = {
-  dialog: {
-    width: "min(328px, calc(100% - 32px))",
-    maxHeight: "calc(100dvh - 32px)",
-    boxSizing: "border-box",
-    border: 0,
-    borderRadius: 28,
-    padding: 24,
-    background: ink.surface,
-    color: ink.ink,
-    fontFamily: `${InterFamilies.regular}, system-ui, sans-serif`,
-  },
-  title: { margin: "0 0 16px", fontSize: 14, fontWeight: 600 },
-  header: { display: "flex", alignItems: "stretch", gap: 4 },
-  value: {
-    minWidth: 0,
-    flex: 1,
-    height: 72,
-    border: 0,
-    borderRadius: 8,
-    color: ink.ink,
-    font: "inherit",
-    fontSize: "clamp(26px, 10vw, 44px)",
-    fontVariantNumeric: "tabular-nums",
-    cursor: "pointer",
-  },
-  colon: { alignSelf: "center", fontSize: "clamp(26px, 10vw, 44px)" },
-  period: {
-    display: "flex",
-    flexDirection: "column",
-    marginLeft: 6,
-    borderRadius: 8,
-    border: `1px solid ${ink.controlBorder}`,
-    overflow: "hidden",
-  },
-  periodButton: {
-    flex: 1,
-    paddingInline: 8,
-    color: ink.ink,
-    border: 0,
-    font: "inherit",
-    fontSize: 12,
-    cursor: "pointer",
-  },
-  dial: {
-    position: "relative",
-    width: "min(100%, 248px)",
-    aspectRatio: 1,
-    margin: "20px auto 16px",
-    borderRadius: "50%",
-    background: ink.surfaceMuted,
-    cursor: "pointer",
-  },
-  hand: {
-    position: "absolute",
-    bottom: "50%",
-    left: "calc(50% - 1px)",
-    width: 2,
-    transformOrigin: "center bottom",
-    background: ink.ink,
-    pointerEvents: "none",
-  },
-  pin: {
-    position: "absolute",
-    top: "50%",
-    left: "50%",
-    width: 6,
-    height: 6,
-    transform: "translate(-50%, -50%)",
-    borderRadius: "50%",
-    background: ink.ink,
-    pointerEvents: "none",
-  },
-  number: {
-    position: "absolute",
-    transform: "translate(-50%, -50%)",
-    width: "15%",
-    aspectRatio: 1,
-    borderRadius: "50%",
-    border: 0,
-    padding: 0,
-    font: "inherit",
-    fontSize: 14,
-    cursor: "pointer",
-  },
-  actions: { display: "flex", justifyContent: "flex-end", gap: 8 },
-  action: {
-    minHeight: 40,
-    padding: "0 12px",
-    border: 0,
-    borderRadius: 20,
-    background: "transparent",
-    color: ink.ink,
-    font: "inherit",
-    fontWeight: 600,
-    cursor: "pointer",
-  },
-} satisfies Record<string, CSSProperties>;
+const useStyles = themed(
+  ({ Colors: ink }) =>
+    ({
+      dialog: {
+        width: "min(328px, calc(100% - 32px))",
+        maxHeight: "calc(100dvh - 32px)",
+        boxSizing: "border-box",
+        border: 0,
+        borderRadius: 28,
+        padding: 24,
+        background: ink.surface,
+        color: ink.ink,
+        fontFamily: `${InterFamilies.regular}, system-ui, sans-serif`,
+      },
+      title: { margin: "0 0 16px", fontSize: 14, fontWeight: 600 },
+      header: { display: "flex", alignItems: "stretch", gap: 4 },
+      value: {
+        minWidth: 0,
+        flex: 1,
+        height: 72,
+        border: 0,
+        borderRadius: 8,
+        color: ink.ink,
+        font: "inherit",
+        fontSize: "clamp(26px, 10vw, 44px)",
+        fontVariantNumeric: "tabular-nums",
+        cursor: "pointer",
+      },
+      colon: { alignSelf: "center", fontSize: "clamp(26px, 10vw, 44px)" },
+      period: {
+        display: "flex",
+        flexDirection: "column",
+        marginLeft: 6,
+        borderRadius: 8,
+        border: `1px solid ${ink.controlBorder}`,
+        overflow: "hidden",
+      },
+      periodButton: {
+        flex: 1,
+        paddingInline: 8,
+        color: ink.ink,
+        border: 0,
+        font: "inherit",
+        fontSize: 12,
+        cursor: "pointer",
+      },
+      dial: {
+        position: "relative",
+        width: "min(100%, 248px)",
+        aspectRatio: 1,
+        margin: "20px auto 16px",
+        borderRadius: "50%",
+        background: ink.surfaceMuted,
+        cursor: "pointer",
+      },
+      hand: {
+        position: "absolute",
+        bottom: "50%",
+        left: "calc(50% - 1px)",
+        width: 2,
+        transformOrigin: "center bottom",
+        background: ink.ink,
+        pointerEvents: "none",
+      },
+      pin: {
+        position: "absolute",
+        top: "50%",
+        left: "50%",
+        width: 6,
+        height: 6,
+        transform: "translate(-50%, -50%)",
+        borderRadius: "50%",
+        background: ink.ink,
+        pointerEvents: "none",
+      },
+      number: {
+        position: "absolute",
+        transform: "translate(-50%, -50%)",
+        width: "15%",
+        aspectRatio: 1,
+        borderRadius: "50%",
+        border: 0,
+        padding: 0,
+        font: "inherit",
+        fontSize: 14,
+        cursor: "pointer",
+      },
+      actions: { display: "flex", justifyContent: "flex-end", gap: 8 },
+      action: {
+        minHeight: 40,
+        padding: "0 12px",
+        border: 0,
+        borderRadius: 20,
+        background: "transparent",
+        color: ink.ink,
+        font: "inherit",
+        fontWeight: 600,
+        cursor: "pointer",
+      },
+    }) satisfies Record<string, CSSProperties>,
+);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import ts from "typescript";
 import vm from "node:vm";
+import { themeMock } from "./theme-mock.mjs";
 const path = new URL("../src/components/tab-presentation.tsx", import.meta.url);
 const exports = {};
 if (existsSync(path))
@@ -22,7 +23,7 @@ if (existsSync(path))
                 useWindowDimensions: () => ({ width: 375 }),
               }
             : name === "@/constants/theme"
-              ? { Colors: { light: {} }, Radii: {}, Spacing: {} }
+              ? themeMock
               : {},
     },
   );

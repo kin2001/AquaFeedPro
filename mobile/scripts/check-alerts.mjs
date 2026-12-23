@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+import { themeMock } from "./theme-mock.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -260,8 +261,7 @@ runInNewContext(
         );
       if (name === "@/components/feed-status")
         return { relativeDayLabel: () => "Today" };
-      if (name === "@/constants/theme")
-        return { Typography: { supporting: {} }, Spacing: { two: 8 } };
+      if (name === "@/constants/theme") return themeMock;
       if (name === "@/lib/device-access")
         return { useDeviceAccess: () => access };
       if (name === "@/lib/device-updates")

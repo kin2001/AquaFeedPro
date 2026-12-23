@@ -16,7 +16,7 @@ Adds to the current authority below; its timings and rules still apply unless li
 - **Reveals:** feed pellets fill from the bottom; the day track draws up to the current time.
 - **Opening:** once per app start, `LaunchIntro` continues from the native splash. The logo's
   fish dives, leaps out and settles, its bubbles rise, and the large bubble grows into the page
-  colour. About 1.8s; a tap skips to the hand-over. The app loads underneath, and `MotionPause`
+  colour (in dark it fades from white on the way, so there is no flash). About 1.8s; a tap skips to the hand-over. The app loads underneath, and `MotionPause`
   holds its entrances so they play as the cover clears. A slow start keeps the logo and shows
   the restore status. Later loads (retry, changed installation) keep the plain loading screen.
 - **Reduced motion:** every item above settles at once and no loop runs. The same applies to

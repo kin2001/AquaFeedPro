@@ -5,7 +5,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Colors, Radii, Spacing } from "@/constants/theme";
+import { Radii, Spacing, themed } from "@/constants/theme";
 import { useSkeletonPulse } from "./motion";
 import Animated, {
   useAnimatedStyle,
@@ -66,6 +66,7 @@ function Ph({ opacity, style }: { opacity: object; style: object }) {
 }
 
 function SceneSkeleton({ live, slot }: { live: boolean; slot: number }) {
+  const styles = useStyles();
   const opacity = useSkeletonPulse();
   return (
     <View
@@ -154,48 +155,50 @@ export function TabScene({
   );
 }
 
-const styles = StyleSheet.create({
-  skeletonCover: {
-    backgroundColor: Colors.light.background,
-    paddingHorizontal: Spacing.page,
-    paddingTop: Spacing.four,
-    gap: Spacing.cardGap,
-  },
-  skeletonTitle: {
-    width: "40%",
-    height: 32,
-    marginBottom: Spacing.three,
-    borderRadius: Radii.segment,
-    backgroundColor: Colors.light.border,
-  },
-  skeletonHero: {
-    height: 356,
-    borderRadius: Radii.card,
-    backgroundColor: Colors.light.border,
-  },
-  skeletonCard: {
-    height: 172,
-    borderRadius: Radii.card,
-    backgroundColor: Colors.light.border,
-  },
-  skeletonButton: {
-    height: 52,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.border,
-  },
-  skeletonRow: {
-    flexDirection: "row",
-    gap: Spacing.cardGap,
-  },
-  skeletonHalf: {
-    flex: 1,
-    height: 148,
-    borderRadius: Radii.card,
-    backgroundColor: Colors.light.border,
-  },
-  skeletonRowItem: {
-    height: 104,
-    borderRadius: Radii.card,
-    backgroundColor: Colors.light.border,
-  },
-});
+const useStyles = themed(({ Colors }) =>
+  StyleSheet.create({
+    skeletonCover: {
+      backgroundColor: Colors.background,
+      paddingHorizontal: Spacing.page,
+      paddingTop: Spacing.four,
+      gap: Spacing.cardGap,
+    },
+    skeletonTitle: {
+      width: "40%",
+      height: 32,
+      marginBottom: Spacing.three,
+      borderRadius: Radii.segment,
+      backgroundColor: Colors.border,
+    },
+    skeletonHero: {
+      height: 356,
+      borderRadius: Radii.card,
+      backgroundColor: Colors.border,
+    },
+    skeletonCard: {
+      height: 172,
+      borderRadius: Radii.card,
+      backgroundColor: Colors.border,
+    },
+    skeletonButton: {
+      height: 52,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.border,
+    },
+    skeletonRow: {
+      flexDirection: "row",
+      gap: Spacing.cardGap,
+    },
+    skeletonHalf: {
+      flex: 1,
+      height: 148,
+      borderRadius: Radii.card,
+      backgroundColor: Colors.border,
+    },
+    skeletonRowItem: {
+      height: 104,
+      borderRadius: Radii.card,
+      backgroundColor: Colors.border,
+    },
+  }),
+);

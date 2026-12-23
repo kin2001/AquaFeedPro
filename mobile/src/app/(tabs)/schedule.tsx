@@ -23,7 +23,7 @@ import {
   displayTime,
   relativeDayLabel,
 } from "@/components/feed-status";
-import { Colors, Spacing, Typography } from "@/constants/theme";
+import { Spacing, themed, useTheme } from "@/constants/theme";
 import { sameDeviceRequestScope } from "@/lib/device-access-state";
 import { useDeviceAccess } from "@/lib/device-access";
 import {
@@ -77,6 +77,8 @@ function messageFor(error: unknown) {
 const phoneZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export default function ScheduleScreen() {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
   const access = useDeviceAccess();
   const device = access.selectedDevice;
   const { reportDeviceAccessLoss } = access;
@@ -732,7 +734,7 @@ export default function ScheduleScreen() {
                           Typography.reading,
                           styles.time,
                           !schedule.enabled && {
-                            color: Colors.light.textSecondary,
+                            color: Colors.textSecondary,
                           },
                         ]}
                       >
@@ -871,25 +873,27 @@ export default function ScheduleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  group: { gap: 12 },
-  section: { gap: 8 },
-  tightTop: { marginTop: 4 },
-  cardTop: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    minHeight: 32,
-  },
-  toggleSlot: { marginVertical: -8 },
-  time: { fontSize: 28, lineHeight: 36, flexShrink: 1 },
-  cardActions: { flexDirection: "row", alignItems: "center" },
-  menuSlot: { marginVertical: -8, marginRight: -14 },
-  nextLabel: { ...Typography.label, color: Colors.light.onInkSecondary },
-  nextTime: { color: Colors.light.onInk },
-  nextPeriod: { ...Typography.unit, color: Colors.light.onInkSecondary },
-  nextDetail: { ...Typography.supporting, color: Colors.light.onInkSecondary },
-  nextTrack: { marginTop: Spacing.three },
-});
+const useStyles = themed(({ Colors, Typography }) =>
+  StyleSheet.create({
+    group: { gap: 12 },
+    section: { gap: 8 },
+    tightTop: { marginTop: 4 },
+    cardTop: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      minHeight: 32,
+    },
+    toggleSlot: { marginVertical: -8 },
+    time: { fontSize: 28, lineHeight: 36, flexShrink: 1 },
+    cardActions: { flexDirection: "row", alignItems: "center" },
+    menuSlot: { marginVertical: -8, marginRight: -14 },
+    nextLabel: { ...Typography.label, color: Colors.onInkSecondary },
+    nextTime: { color: Colors.onInk },
+    nextPeriod: { ...Typography.unit, color: Colors.onInkSecondary },
+    nextDetail: { ...Typography.supporting, color: Colors.onInkSecondary },
+    nextTrack: { marginTop: Spacing.three },
+  }),
+);

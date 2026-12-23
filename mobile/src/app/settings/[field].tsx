@@ -12,7 +12,7 @@ import {
   TextField,
 } from "@/components/app-shell";
 import { zoneOffsetLabel } from "@/components/feed-status";
-import { Colors, IconSize, Spacing, Typography } from "@/constants/theme";
+import { IconSize, Spacing, useTheme } from "@/constants/theme";
 import { useDeviceAccess } from "@/lib/device-access";
 import { useFeederSettings } from "@/lib/feeder-settings";
 import { emptyReportingBaseline } from "@/lib/schedules";
@@ -29,6 +29,7 @@ const titles: Record<string, string> = {
 };
 
 export default function FeederSettingScreen() {
+  const { Colors, Typography } = useTheme();
   const { field: rawField } = useLocalSearchParams<{ field: string }>();
   const field = Array.isArray(rawField) ? rawField[0] : rawField;
   const { selectedDeviceId, selectedDevice } = useDeviceAccess();
@@ -213,7 +214,7 @@ export default function FeederSettingScreen() {
                       <Lucide
                         name="check"
                         size={IconSize.default}
-                        color={Colors.light.ink}
+                        color={Colors.ink}
                         accessibilityElementsHidden
                         importantForAccessibility="no-hide-descendants"
                         aria-hidden
@@ -261,7 +262,7 @@ export default function FeederSettingScreen() {
                               aria-hidden
                               name="check"
                               size={IconSize.default}
-                              color={Colors.light.ink}
+                              color={Colors.ink}
                             />
                           ) : undefined
                         }

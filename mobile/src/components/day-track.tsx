@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { dayTrack, displayTime } from "./feed-status";
 import { useEntryProgress } from "./motion";
-import { Colors, Typography } from "@/constants/theme";
+import { themed, useTheme } from "@/constants/theme";
 import type { Schedule } from "@/lib/schedules";
 
 const hours = ["12 AM", "6 AM", "12 PM", "6 PM", "12 AM"];
@@ -21,6 +21,8 @@ export function DayTrack({
   scope: string;
   tone?: "light" | "dark";
 }) {
+  const { Colors } = useTheme();
+  const styles = useStyles();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const clock = setInterval(() => setNow(new Date()), 60_000);
@@ -29,8 +31,8 @@ export function DayTrack({
   const dark = tone === "dark";
   const today = dayTrack(schedules, timezone, now);
   const progress = useEntryProgress(1, true, scope, 900);
-  const live = dark ? Colors.light.accentOnInk : Colors.light.accent;
-  const line = dark ? Colors.light.onInkLine : Colors.light.progressTrack;
+  const live = dark ? Colors.accentOnInk : Colors.accent;
+  const line = dark ? Colors.onInkLine : Colors.progressTrack;
   return (
     <View
       accessible
@@ -63,8 +65,8 @@ export function DayTrack({
                 backgroundColor: mark.passed
                   ? live
                   : dark
-                    ? Colors.light.primary
-                    : Colors.light.surface,
+                    ? Colors.panel
+                    : Colors.surface,
               },
             ]}
           />
@@ -83,27 +85,29 @@ export function DayTrack({
   );
 }
 
-const styles = StyleSheet.create({
-  rail: { height: 14, justifyContent: "center" },
-  line: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 4,
-    borderRadius: 2,
-  },
-  mark: {
-    position: "absolute",
-    width: 14,
-    height: 14,
-    marginLeft: -7,
-    borderRadius: 7,
-    borderWidth: 3,
-  },
-  hours: {
-    marginTop: 8,
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  hour: { ...Typography.metadata, color: Colors.light.onInkSecondary },
-});
+const useStyles = themed(({ Colors, Typography }) =>
+  StyleSheet.create({
+    rail: { height: 14, justifyContent: "center" },
+    line: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      height: 4,
+      borderRadius: 2,
+    },
+    mark: {
+      position: "absolute",
+      width: 14,
+      height: 14,
+      marginLeft: -7,
+      borderRadius: 7,
+      borderWidth: 3,
+    },
+    hours: {
+      marginTop: 8,
+      flexDirection: "row",
+      justifyContent: "space-between",
+    },
+    hour: { ...Typography.metadata, color: Colors.onInkSecondary },
+  }),
+);

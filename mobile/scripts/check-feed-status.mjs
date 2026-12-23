@@ -18,6 +18,7 @@ import {
   statusText,
   zoneOffsetLabel,
 } from "../src/components/feed-status.ts";
+import { themeMock } from "./theme-mock.mjs";
 
 assert.equal(
   typeof feedCopy.feedingReasonText,
@@ -330,12 +331,7 @@ vm.runInNewContext(
           relativeDayLabel,
           statusKind,
         },
-        "@/constants/theme": {
-          Spacing: {},
-          Typography: {},
-          IconSize: {},
-          Colors: { light: {} },
-        },
+        "@/constants/theme": themeMock,
         "@/lib/device-access": {
           useDeviceAccess: () => ({
             devices: [device],
@@ -581,7 +577,7 @@ vm.runInNewContext(
           statusText,
           feedingReasonText: feedCopy.feedingReasonText,
         },
-        "@/constants/theme": { Colors: { light: {} }, Typography: {} },
+        "@/constants/theme": themeMock,
         "@/lib/device-access": {
           useDeviceAccess: () => ({
             installationId: "local-installation",

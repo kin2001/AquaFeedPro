@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { themeMock } from "./theme-mock.mjs";
 
 const deviceId = "11111111-1111-4111-8111-111111111111";
 const otherDeviceId = "22222222-2222-4222-8222-222222222222";
@@ -157,12 +158,7 @@ function renderRoute(path, services, initialParams = {}) {
       feedingReasonText: () => "Outcome",
     },
     "@/components/date-field": { calendarDate: () => true },
-    "@/constants/theme": {
-      Colors: { light: {} },
-      Typography: {},
-      Spacing: {},
-      IconSize: {},
-    },
+    "@/constants/theme": themeMock,
     "@/lib/device-access": {
       useDeviceAccess: () => {
         const selectedDevice = {

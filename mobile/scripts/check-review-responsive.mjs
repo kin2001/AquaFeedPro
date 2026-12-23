@@ -199,6 +199,8 @@ function load(relative, extra = "") {
             freshnessAfterElapsed: (value) => value,
             feedCapacityForDisplay: () => 1000,
           };
+        if (name === "@/lib/appearance")
+          return { useScheme: () => "light", useAppearance: () => "system" };
         if (name.startsWith("@/lib/") || name.startsWith("@expo/ui")) return {};
         if (name.startsWith("@/") || name.startsWith(".")) {
           const local = name.startsWith("@/")
@@ -221,7 +223,8 @@ const { HistorySummaryCard } = load(
   "src/app/(tabs)/history.tsx",
   "\nexport { HistorySummaryCard };",
 );
-const { Typography, Spacing, MaxContentWidth } = load("src/constants/theme.ts");
+const { themes, Spacing, MaxContentWidth } = load("src/constants/theme.ts");
+const { Typography } = themes.light;
 const { AppPage, ScreenHeader } = load("src/components/app-shell.tsx");
 router.usePathname = () =>
   ({ index: "/", schedule: "/schedule", device: "/device" })[routeName] ??

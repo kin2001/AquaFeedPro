@@ -46,14 +46,14 @@ import {
 } from "./motion";
 
 import {
-  Colors,
   ControlSize,
   IconSize,
   InterFamilies,
   MaxContentWidth,
   Radii,
   Spacing,
-  Typography,
+  themed,
+  useTheme,
 } from "@/constants/theme";
 
 type BentoCardProps = {
@@ -75,6 +75,8 @@ export function BentoCard({
   revealKey,
   delay = 0,
 }: BentoCardProps) {
+  const styles = useStyles();
+  const cardTones = useCardTones();
   const Container = revealKey ? MotionSection : View;
   return (
     <Container
@@ -120,6 +122,11 @@ export function Button({
   accessibilityHint,
   style,
 }: ButtonProps) {
+  const { Colors } = useTheme();
+  const buttonLabelColors = useButtonLabelColors();
+  const styles = useStyles();
+  const buttonVariants = useButtonVariants();
+  const buttonDisabledVariants = useButtonDisabledVariants();
   const [focused, setFocused] = useState(false);
   const state = resolveButtonState({
     disabled,
@@ -144,8 +151,8 @@ export function Button({
       android_ripple={{
         color:
           variant === "primary"
-            ? Colors.light.rippleOnInk
-            : Colors.light.rippleOnSurface,
+            ? Colors.rippleOnPrimary
+            : Colors.rippleOnSurface,
       }}
       style={[
         styles.button,
@@ -153,8 +160,7 @@ export function Button({
         size === "compact" && styles.buttonCompact,
         visuallyDisabled && buttonDisabledVariants[variant],
         focused && styles.buttonFocused,
-        focused &&
-          variant === "inverse" && { outlineColor: Colors.light.onInk },
+        focused && variant === "inverse" && { outlineColor: Colors.onInk },
         style,
       ]}
     >
@@ -195,13 +201,17 @@ export function LinkButton({
   icon,
   accessibilityHint,
 }: LinkButtonProps) {
+  const { Colors } = useTheme();
+  const styles = useStyles();
+  const buttonVariants = useButtonVariants();
+  const buttonLabelColors = useButtonLabelColors();
   const [focused, setFocused] = useState(false);
   const linkStyle = StyleSheet.flatten([
     styles.button,
     buttonVariants[variant],
     size === "compact" && styles.buttonCompact,
     focused && styles.buttonFocused,
-    focused && variant === "inverse" && { outlineColor: Colors.light.onInk },
+    focused && variant === "inverse" && { outlineColor: Colors.onInk },
   ]);
   const labelColor = buttonLabelColors[variant].enabled;
 
@@ -216,8 +226,8 @@ export function LinkButton({
         android_ripple={{
           color:
             variant === "primary"
-              ? Colors.light.rippleOnInk
-              : Colors.light.rippleOnSurface,
+              ? Colors.rippleOnPrimary
+              : Colors.rippleOnSurface,
         }}
       >
         {icon ? (
@@ -248,6 +258,8 @@ export function EmptyState({
   action?: string | null;
   href?: Href;
 }) {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
   return (
     <BentoCard gap={0} style={styles.emptyState}>
       <View
@@ -256,7 +268,7 @@ export function EmptyState({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <Lucide name={icon} size={24} color={Colors.light.ink} />
+        <Lucide name={icon} size={24} color={Colors.ink} />
       </View>
       <Text style={[Typography.title, styles.emptyTitle]}>{title}</Text>
       <Text style={[Typography.supporting, styles.emptyDescription]}>
@@ -284,6 +296,8 @@ export function ErrorState({
   retryLabel?: string;
   onRetry: () => void;
 }) {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
   return (
     <BentoCard gap={0} style={styles.emptyState}>
       <View
@@ -292,7 +306,7 @@ export function ErrorState({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <Lucide name="triangle-alert" size={24} color={Colors.light.ink} />
+        <Lucide name="triangle-alert" size={24} color={Colors.ink} />
       </View>
       <Text
         accessibilityRole="alert"
@@ -343,44 +357,33 @@ export const statusIcons: Record<StatusKind, LucideIconName> = {
   simulator: "flask-conical",
 };
 
-const neutralTone = {
-  color: Colors.light.textSecondary,
-  backgroundColor: Colors.light.surfaceMuted,
-};
-const goodTone = {
-  color: Colors.light.good,
-  backgroundColor: Colors.light.goodSoft,
-};
-const inkTone = {
-  color: Colors.light.primary,
-  backgroundColor: Colors.light.surfaceMuted,
-};
-const warnTone = {
-  color: Colors.light.warn,
-  backgroundColor: Colors.light.warnSoft,
-};
-const dangerTone = {
-  color: Colors.light.danger,
-  backgroundColor: Colors.light.dangerSoft,
-};
 /** Colour only reinforces the icon and word beside it; it never stands alone. */
-const statusTones: Record<
-  StatusKind,
-  { color: string; backgroundColor: string }
-> = {
-  completed: goodTone,
-  online: goodTone,
-  enabled: goodTone,
-  pending: inkTone,
-  running: inkTone,
-  selected: inkTone,
-  warning: warnTone,
-  unknown: warnTone,
-  failed: dangerTone,
-  offline: neutralTone,
-  outdated: neutralTone,
-  paused: neutralTone,
-  simulator: neutralTone,
+const useTones = themed(({ Colors }) => ({
+  neutral: {
+    color: Colors.textSecondary,
+    backgroundColor: Colors.surfaceMuted,
+  },
+  ink: { color: Colors.ink, backgroundColor: Colors.surfaceMuted },
+  good: { color: Colors.good, backgroundColor: Colors.goodSoft },
+  warn: { color: Colors.warn, backgroundColor: Colors.warnSoft },
+  danger: { color: Colors.danger, backgroundColor: Colors.dangerSoft },
+}));
+type Tone = keyof ReturnType<typeof useTones>;
+
+const statusTones: Record<StatusKind, Tone> = {
+  completed: "good",
+  online: "good",
+  enabled: "good",
+  pending: "ink",
+  running: "ink",
+  selected: "ink",
+  warning: "warn",
+  unknown: "warn",
+  failed: "danger",
+  offline: "neutral",
+  outdated: "neutral",
+  paused: "neutral",
+  simulator: "neutral",
 };
 
 export function StatusLabel({
@@ -390,7 +393,9 @@ export function StatusLabel({
   kind: StatusKind;
   children: string;
 }) {
-  const { color, backgroundColor } = statusTones[kind];
+  const tones = useTones();
+  const styles = useStyles();
+  const { color, backgroundColor } = tones[statusTones[kind]];
   return (
     <View style={[styles.statusLabel, { backgroundColor }]}>
       <DecorativeIcon
@@ -410,6 +415,8 @@ export function StatusIcon({
   kind: StatusKind;
   accessibilityLabel: string;
 }) {
+  const styles = useStyles();
+  const tones = useTones();
   return (
     <View
       accessible
@@ -420,7 +427,7 @@ export function StatusIcon({
       <Lucide
         name={statusIcons[kind]}
         size={IconSize.default}
-        color={statusTones[kind].color}
+        color={tones[statusTones[kind]].color}
       />
     </View>
   );
@@ -452,6 +459,8 @@ export function TextField({
   onBlur,
   ...inputProps
 }: TextFieldProps) {
+  const { Colors } = useTheme();
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
   const id = useId();
   const handleFocus: NonNullable<TextInputProps["onFocus"]> = (event) => {
@@ -499,8 +508,8 @@ export function TextField({
           editable={!disabled}
           onFocus={handleFocus}
           onBlur={handleBlur}
-          placeholderTextColor={Colors.light.textTertiary}
-          selectionColor={Colors.light.ink}
+          placeholderTextColor={Colors.textTertiary}
+          selectionColor={Colors.ink}
           style={[styles.input, disabled && styles.inputDisabled, style]}
         />
         {suffix ? <Text style={styles.inputSuffix}>{suffix}</Text> : null}
@@ -515,7 +524,7 @@ export function TextField({
           <View style={styles.fieldErrorIcon}>
             <DecorativeIcon
               name="circle-x"
-              color={Colors.light.danger}
+              color={Colors.danger}
               size={IconSize.small}
             />
           </View>
@@ -539,7 +548,7 @@ export function IconButton({
   disabled = false,
   size = IconSize.default,
   radius = Radii.control,
-  color = Colors.light.ink,
+  color,
   badge = false,
   outlined = false,
 }: {
@@ -553,6 +562,9 @@ export function IconButton({
   badge?: boolean;
   outlined?: boolean;
 }) {
+  const { Colors } = useTheme();
+  const ripple = useRipple();
+  const styles = useStyles();
   return (
     <MotionPressable
       accessibilityRole="button"
@@ -565,11 +577,11 @@ export function IconButton({
       style={[
         styles.iconButton,
         { borderRadius: radius },
-        outlined && { backgroundColor: Colors.light.surface },
+        outlined && { backgroundColor: Colors.surface },
         disabled && styles.disabled,
       ]}
     >
-      <DecorativeIcon name={icon} color={color} size={size} />
+      <DecorativeIcon name={icon} color={color ?? Colors.ink} size={size} />
       {badge ? <View style={styles.iconButtonBadge} /> : null}
     </MotionPressable>
   );
@@ -588,6 +600,8 @@ export function Fab({
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const { Colors } = useTheme();
+  const styles = useStyles();
   return (
     <MotionPressable
       accessibilityRole="button"
@@ -597,12 +611,12 @@ export function Fab({
       disabled={disabled}
       onPress={onPress}
       pressScale={0.9}
-      android_ripple={{ color: Colors.light.rippleOnInk }}
+      android_ripple={{ color: Colors.rippleOnPrimary }}
       style={[styles.fab, disabled && styles.fabDisabled]}
     >
       <DecorativeIcon
         name={icon}
-        color={disabled ? Colors.light.disabledText : Colors.light.onInk}
+        color={disabled ? Colors.disabledText : Colors.onPrimary}
         size={IconSize.nav}
       />
     </MotionPressable>
@@ -618,6 +632,9 @@ export function DropdownPill({
   accessibilityLabel: string;
   onPress: () => void;
 }) {
+  const { Colors, Typography } = useTheme();
+  const ripple = useRipple();
+  const styles = useStyles();
   return (
     <MotionPressable
       accessibilityRole="button"
@@ -630,7 +647,7 @@ export function DropdownPill({
         <Text style={Typography.pill}>{value}</Text>
         <DecorativeIcon
           name="chevron-down"
-          color={Colors.light.ink}
+          color={Colors.ink}
           size={IconSize.small}
         />
       </View>
@@ -659,6 +676,9 @@ export function Segmented<T extends string>({
   /** Two or three characters per option: stays in one row at every size. */
   shortLabels?: boolean;
 }) {
+  const { Colors } = useTheme();
+  const styles = useStyles();
+  const ripple = useRipple();
   const { width, fontScale } = useWindowDimensions();
   const stacked = !shortLabels && (width < 360 || fontScale >= 1.3);
   const dark = tone === "dark";
@@ -725,8 +745,8 @@ export function Segmented<T extends string>({
             <Text
               style={[
                 styles.segmentLabel,
-                dark && { color: Colors.light.onInkSecondary },
-                checked && (dark ? styles.onSurfaceText : styles.onInkText),
+                dark && { color: Colors.onInkSecondary },
+                checked && (dark ? styles.onLightText : styles.onPrimaryText),
                 disabled && styles.segmentLabelDisabled,
               ]}
             >
@@ -755,6 +775,9 @@ export function Chip({
   /** A 40 px circle for a one-letter label; selection is shown by fill only. */
   compact?: boolean;
 }) {
+  const { Colors } = useTheme();
+  const ripple = useRipple();
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole={role}
@@ -774,11 +797,11 @@ export function Chip({
       {selected && !compact ? (
         <DecorativeIcon
           name="check"
-          color={Colors.light.onInk}
+          color={Colors.onPrimary}
           size={IconSize.small}
         />
       ) : null}
-      <Text style={[styles.chipLabel, selected && styles.onInkText]}>
+      <Text style={[styles.chipLabel, selected && styles.onPrimaryText]}>
         {label}
       </Text>
     </Pressable>
@@ -795,6 +818,7 @@ type ToggleProps = {
 };
 
 function AnimatedPendingWave() {
+  const styles = useStyles();
   const phase = useSkeletonPulse();
   return (
     <View style={styles.pendingWave}>
@@ -820,6 +844,7 @@ function AnimatedPendingWave() {
   );
 }
 function PendingWave() {
+  const styles = useStyles();
   const reduced = useReducedMotion();
   const focused = useIsFocused();
   return focused && !reduced ? (
@@ -841,6 +866,8 @@ export function Toggle({
   busy = false,
   disabled = false,
 }: ToggleProps) {
+  const { Colors } = useTheme();
+  const styles = useStyles();
   const reduced = useReducedMotion();
   const progress = useMotionValue(value ? 1 : 0, Motion.selection);
   return (
@@ -864,7 +891,7 @@ export function Toggle({
             StyleSheet.absoluteFill,
             {
               borderRadius: Radii.pill,
-              backgroundColor: Colors.light.primary,
+              backgroundColor: Colors.primary,
               opacity: busy ? 0 : reduced ? Number(value) : progress,
             },
           ]}
@@ -915,6 +942,8 @@ export function SwitchRow({
   label: string;
   description?: string;
 }) {
+  const { Typography } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.switchRow}>
       <View style={styles.textColumn}>
@@ -935,14 +964,11 @@ export function SwitchRow({
 
 type NoticeTone = "info" | "pending" | "warning" | "error";
 
-const noticeTones: Record<
-  NoticeTone,
-  { color: string; backgroundColor: string }
-> = {
-  info: neutralTone,
-  pending: inkTone,
-  warning: warnTone,
-  error: dangerTone,
+const noticeTones: Record<NoticeTone, Tone> = {
+  info: "neutral",
+  pending: "ink",
+  warning: "warn",
+  error: "danger",
 };
 
 const noticeIcons: Record<NoticeTone, LucideIconName> = {
@@ -963,20 +989,23 @@ export function Notice({
   children: string;
   actions?: ReactNode;
 }) {
+  const { Typography } = useTheme();
+  const styles = useStyles();
+  const tones = useTones();
   const strong = tone === "warning" || tone === "error";
   return (
     <Animated.View
       accessibilityRole={strong ? "alert" : undefined}
       style={[
         styles.notice,
-        { backgroundColor: noticeTones[tone].backgroundColor },
+        { backgroundColor: tones[noticeTones[tone]].backgroundColor },
       ]}
     >
       {/* Centres the 20 px icon on the 24 px title line. */}
       <View style={title ? styles.noticeIconTitled : undefined}>
         <DecorativeIcon
           name={noticeIcons[tone]}
-          color={noticeTones[tone].color}
+          color={tones[noticeTones[tone]].color}
           size={IconSize.default}
         />
       </View>
@@ -1032,6 +1061,10 @@ export function ListRow({
   accessibilityHint,
   expanded,
 }: ListRowProps) {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
+  const tones = useTones();
+  const ripple = useRipple();
   const reveal = (row: ReactNode) =>
     revealKey ? (
       <MotionSection key={revealKey} revealKey={revealKey}>
@@ -1047,7 +1080,7 @@ export function ListRow({
     divider && styles.divider,
     disabled && styles.disabled,
   ];
-  const iconTone = iconStatus ? statusTones[iconStatus] : inkTone;
+  const iconTone = tones[iconStatus ? statusTones[iconStatus] : "ink"];
   const content = (
     <>
       {icon ? (
@@ -1095,7 +1128,7 @@ export function ListRow({
         <View style={styles.selfCentered}>
           <DecorativeIcon
             name="chevron-right"
-            color={Colors.light.textTertiary}
+            color={Colors.textTertiary}
             size={IconSize.default}
           />
         </View>
@@ -1166,6 +1199,8 @@ export function KeyValue({
   stacked?: boolean;
   selectable?: boolean;
 }) {
+  const { Typography } = useTheme();
+  const styles = useStyles();
   const { width, fontScale } = useWindowDimensions();
   const reflow = stacked || width < 360 || fontScale > 1.3;
   const text = typeof value === "string";
@@ -1202,6 +1237,9 @@ export function SectionHeader({
   title: string;
   action?: { label: string; onPress: () => void };
 }) {
+  const { Typography } = useTheme();
+  const styles = useStyles();
+  const ripple = useRipple();
   return (
     <View style={styles.sectionHeader}>
       <Text
@@ -1293,12 +1331,15 @@ export function Stat({
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
+  const ripple = useRipple();
   const content = (
     <>
       <View style={styles.statHeader}>
         <DecorativeIcon
           name={icon}
-          color={Colors.light.textTertiary}
+          color={Colors.textTertiary}
           size={IconSize.default}
         />
         <Text style={styles.statLabel}>{label}</Text>
@@ -1377,6 +1418,8 @@ export function ProgressBar({
   /** Amber fill: this amount wants attention. */
   low?: boolean;
 }) {
+  const { Colors } = useTheme();
+  const styles = useStyles();
   const progress = useEntryProgress(value, animated, scope, 800);
   const filled = Math.ceil((value * progress) / 2);
   return (
@@ -1407,7 +1450,7 @@ export function ProgressBar({
             style={[
               styles.pellet,
               index < filled && {
-                backgroundColor: low ? Colors.light.warn : Colors.light.accent,
+                backgroundColor: low ? Colors.warn : Colors.accent,
               },
             ]}
           />
@@ -1420,7 +1463,7 @@ export function ProgressBar({
               width: `${value * progress}%`,
             },
             tone === "dark" && styles.progressFillDark,
-            low && { backgroundColor: Colors.light.warn },
+            low && { backgroundColor: Colors.warn },
           ]}
         />
       )}
@@ -1435,6 +1478,7 @@ export function Skeleton({
   height: number;
   width?: DimensionValue;
 }) {
+  const styles = useStyles();
   const opacity = useSkeletonPulse();
   return (
     <Animated.View
@@ -1466,6 +1510,8 @@ export function Sheet({
   bodyMaxHeight?: number;
   route?: boolean;
 }) {
+  const { Colors } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const paddingTop = Math.max(16, insets.top + 8);
@@ -1685,7 +1731,7 @@ export function Sheet({
             pointerEvents="none"
             style={[
               StyleSheet.absoluteFill,
-              { backgroundColor: Colors.light.scrim, opacity: scrim },
+              { backgroundColor: Colors.scrim, opacity: scrim },
             ]}
           />
         </View>
@@ -1802,660 +1848,683 @@ function DecorativeIcon({
   );
 }
 
-const cardTones = StyleSheet.create({
-  default: {
-    backgroundColor: Colors.light.surface,
-  },
-  muted: {
-    backgroundColor: Colors.light.surfaceMuted,
-  },
-  inverse: {
-    backgroundColor: Colors.light.primary,
-  },
-});
+const useCardTones = themed(({ Colors }) =>
+  StyleSheet.create({
+    default: {
+      backgroundColor: Colors.surface,
+    },
+    muted: {
+      backgroundColor: Colors.surfaceMuted,
+    },
+    inverse: {
+      backgroundColor: Colors.panel,
+    },
+  }),
+);
 
 const compactHitSlop = { top: 4, bottom: 4 };
 
-const ripple = { color: Colors.light.rippleOnSurface };
+const useRipple = themed(({ Colors }) => ({ color: Colors.rippleOnSurface }));
 
-const buttonLabelColors = {
-  primary: { enabled: Colors.light.onInk, disabled: Colors.light.disabledText },
-  secondary: { enabled: Colors.light.ink, disabled: Colors.light.disabledText },
-  text: { enabled: Colors.light.ink, disabled: Colors.light.disabledText },
-  inverse: {
-    enabled: Colors.light.ink,
-    disabled: Colors.light.onInkSecondary,
-  },
-} as const;
+const useButtonLabelColors = themed(
+  ({ Colors }) =>
+    ({
+      primary: { enabled: Colors.onPrimary, disabled: Colors.disabledText },
+      secondary: { enabled: Colors.ink, disabled: Colors.disabledText },
+      text: { enabled: Colors.ink, disabled: Colors.disabledText },
+      inverse: {
+        enabled: Colors.panel,
+        disabled: Colors.onInkSecondary,
+      },
+    }) as const,
+);
 
-const buttonVariants = StyleSheet.create({
-  primary: {
-    backgroundColor: Colors.light.primary,
-    paddingVertical: 14,
-    paddingHorizontal: Spacing.three,
-  },
-  secondary: {
-    backgroundColor: Colors.light.surface,
-    borderColor: Colors.light.controlBorder,
-    borderWidth: 1,
-    paddingVertical: 13,
-    paddingHorizontal: Spacing.three,
-  },
-  text: {
-    backgroundColor: "transparent",
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    width: "auto",
-    alignSelf: "flex-start",
-  },
-  inverse: {
-    backgroundColor: Colors.light.surface,
-    paddingVertical: 14,
-    paddingHorizontal: Spacing.three,
-  },
-});
+const useButtonVariants = themed(({ Colors }) =>
+  StyleSheet.create({
+    primary: {
+      backgroundColor: Colors.primary,
+      paddingVertical: 14,
+      paddingHorizontal: Spacing.three,
+    },
+    secondary: {
+      backgroundColor: Colors.surface,
+      borderColor: Colors.controlBorder,
+      borderWidth: 1,
+      paddingVertical: 13,
+      paddingHorizontal: Spacing.three,
+    },
+    text: {
+      backgroundColor: "transparent",
+      paddingVertical: 14,
+      paddingHorizontal: 12,
+      width: "auto",
+      alignSelf: "flex-start",
+    },
+    inverse: {
+      backgroundColor: Colors.onInk,
+      paddingVertical: 14,
+      paddingHorizontal: Spacing.three,
+    },
+  }),
+);
 
-const buttonDisabledVariants = StyleSheet.create({
-  primary: {
-    backgroundColor: Colors.light.disabledBackground,
-  },
-  secondary: {
-    borderColor: Colors.light.border,
-  },
-  text: {},
-  inverse: {
-    backgroundColor: Colors.light.inverseDisabledBackground,
-  },
-});
+const useButtonDisabledVariants = themed(({ Colors }) =>
+  StyleSheet.create({
+    primary: {
+      backgroundColor: Colors.disabledBackground,
+    },
+    secondary: {
+      borderColor: Colors.border,
+    },
+    text: {},
+    inverse: {
+      backgroundColor: Colors.inverseDisabledBackground,
+    },
+  }),
+);
 
-const styles = StyleSheet.create({
-  card: {
-    width: "100%",
-    borderRadius: Radii.card,
-    padding: Spacing.card,
-  },
-  cardFlush: {
-    padding: 0,
-    gap: 0,
-    overflow: "hidden",
-  },
-  button: {
-    width: "100%",
-    minHeight: ControlSize.minimumTarget,
-    minWidth: ControlSize.minimumTarget,
-    alignItems: "center",
-    justifyContent: "center",
-    flexDirection: "row",
-    gap: Spacing.two,
-    borderRadius: Radii.pill,
-  },
-  buttonCompact: {
-    minHeight: ControlSize.compact,
-    paddingVertical: 9,
-    paddingLeft: 12,
-    paddingRight: 14,
-    gap: 6,
-    width: "auto",
-    alignSelf: "flex-start",
-  },
-  buttonFocused: {
-    outlineColor: Colors.light.ink,
-    outlineWidth: 2,
-    outlineStyle: "solid",
-    outlineOffset: 2,
-  },
-  buttonPressed: {
-    opacity: 0.72,
-  },
-  rowPressed: {
-    backgroundColor: Colors.light.background,
-  },
-  buttonText: {
-    ...Typography.button,
-    textAlign: "center",
-    flexShrink: 1,
-  },
-  emptyState: {
-    paddingVertical: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    alignItems: "center",
-  },
-  emptyIcon: {
-    width: 56,
-    height: 56,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.light.surfaceMuted,
-    borderRadius: Radii.pill,
-  },
-  emptyTitle: {
-    textAlign: "center",
-    marginTop: Spacing.three,
-  },
-  emptyDescription: {
-    textAlign: "center",
-    marginTop: Spacing.one,
-  },
-  emptyAction: {
-    alignSelf: "stretch",
-    marginTop: Spacing.four,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  divider: {
-    borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
-  },
-  onInkText: {
-    color: Colors.light.onInk,
-  },
-  onSurfaceText: {
-    color: Colors.light.primary,
-  },
-  textColumn: {
-    flex: 1,
-    minWidth: 0,
-  },
-  selfCentered: {
-    alignSelf: "center",
-  },
-  iconButton: {
-    width: ControlSize.minimumTarget,
-    height: ControlSize.minimumTarget,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconButtonBadge: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-    width: 12,
-    height: 12,
-    borderRadius: Radii.pill,
-    borderWidth: 2,
-    borderColor: Colors.light.surface,
-    backgroundColor: Colors.light.danger,
-  },
-  fab: {
-    width: 56,
-    height: 56,
-    borderRadius: Radii.pill,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.light.primary,
-  },
-  fabDisabled: {
-    backgroundColor: Colors.light.disabledBackground,
-  },
-  dropdownTarget: {
-    minWidth: ControlSize.minimumTarget,
-    minHeight: ControlSize.minimumTarget,
-    justifyContent: "center",
-  },
-  dropdownPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.one,
-    minHeight: ControlSize.pill,
-    paddingVertical: 6,
-    paddingLeft: 12,
-    paddingRight: Spacing.two,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.surfaceMuted,
-  },
-  segmentedTrack: {
-    flexDirection: "row",
-    padding: 4,
-    backgroundColor: Colors.light.surfaceMuted,
-    borderRadius: Radii.control,
-  },
-  segmentedDark: { backgroundColor: Colors.light.onInkLine },
-  segmentedStacked: { flexDirection: "column" },
-  segmentThumb: {
-    position: "absolute",
-    top: 4,
-    bottom: 4,
-    left: 4,
-    borderRadius: Radii.segment,
-    backgroundColor: Colors.light.primary,
-  },
-  segmentSelectedDark: { backgroundColor: Colors.light.onInk },
-  segmentStacked: { flex: 0, minHeight: ControlSize.minimumTarget },
-  segment: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: ControlSize.compact,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: Radii.segment,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  segmentSelected: {
-    backgroundColor: Colors.light.primary,
-  },
-  segmentLabel: {
-    ...Typography.button,
-    maxWidth: "100%",
-    textAlign: "center",
-    color: Colors.light.textSecondary,
-  },
-  segmentLabelDisabled: {
-    color: Colors.light.controlBorder,
-  },
-  chip: {
-    minHeight: ControlSize.compact,
-    paddingVertical: 9,
-    paddingHorizontal: 16,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.surface,
-    borderWidth: 1,
-    borderColor: Colors.light.controlBorder,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chipSelected: {
-    paddingVertical: 10,
-    paddingLeft: 12,
-    paddingRight: 16,
-    backgroundColor: Colors.light.primary,
-    borderWidth: 0,
-    flexDirection: "row",
-    gap: 6,
-  },
-  chipCompact: {
-    width: ControlSize.compact,
-    height: ControlSize.compact,
-    paddingVertical: 0,
-    paddingHorizontal: 0,
-    paddingLeft: 0,
-    paddingRight: 0,
-  },
-  chipLabel: {
-    fontFamily: InterFamilies.semibold,
-    fontSize: 14,
-    lineHeight: 20,
-    color: Colors.light.ink,
-  },
-  toggle: {
-    width: 52,
-    height: ControlSize.minimumTarget,
-    justifyContent: "center",
-  },
-  pendingWave: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-  },
-  pendingWaveBar: {
-    width: 4,
-    height: 10,
-    borderRadius: 2,
-    backgroundColor: Colors.light.textSecondary,
-  },
-  toggleTrack: {
-    width: 52,
-    height: 32,
-    padding: 4,
-    borderRadius: Radii.pill,
-    flexDirection: "row",
-    justifyContent: "flex-start",
-    backgroundColor: Colors.light.controlBorder,
-  },
-  toggleTrackOn: {
-    justifyContent: "flex-end",
-    backgroundColor: Colors.light.primary,
-  },
-  toggleThumb: {
-    width: 24,
-    height: 24,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.surface,
-  },
-  switchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    minHeight: 56,
-  },
-  notice: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: Radii.control,
-    backgroundColor: Colors.light.surfaceMuted,
-  },
-  noticeIconTitled: {
-    marginTop: Spacing.half,
-  },
-  noticeText: {
-    flex: 1,
-    minWidth: 0,
-    gap: 4,
-  },
-  noticeBody: {
-    ...Typography.supporting,
-    color: Colors.light.textSecondary,
-  },
-  noticeBodyStrong: {
-    ...Typography.label,
-    color: Colors.light.ink,
-  },
-  noticeActions: {
-    marginTop: 8,
-    gap: 8,
-  },
-  listRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-    padding: 16,
-  },
-  activityRow: {
-    minHeight: ControlSize.minimumTarget,
-    paddingVertical: 12,
-    gap: Spacing.two,
-  },
-  activityIconWell: {
-    width: ControlSize.activityIconWell,
-    height: ControlSize.activityIconWell,
-  },
-  listRowCentered: {
-    alignItems: "center",
-  },
-  listRowWithAction: { padding: 0, gap: 0 },
-  listRowMain: { flex: 1, minWidth: 0, alignSelf: "stretch", paddingRight: 12 },
-  listRowAction: { alignSelf: "center", paddingRight: 16, paddingVertical: 16 },
-  iconWell: {
-    width: ControlSize.iconWell,
-    height: ControlSize.iconWell,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.surfaceMuted,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  listTitleRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  listRowTitle: {
-    ...Typography.listTitle,
-    flexShrink: 1,
-  },
-  listTitleStacked: {
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: 2,
-  },
-  listMeta: {
-    ...Typography.supporting,
-    fontFamily: InterFamilies.medium,
-    fontVariant: ["tabular-nums"],
-    flexShrink: 1,
-    maxWidth: "100%",
-  },
-  listFooter: {
-    marginTop: 8,
-  },
-  keyValue: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: 16,
-    paddingVertical: 12,
-  },
-  keyValueNode: {
-    alignItems: "center",
-  },
-  keyValueStacked: {
-    flexDirection: "column",
-    alignItems: "stretch",
-    gap: 4,
-  },
-  keyValueText: {
-    ...Typography.listTitle,
-    textAlign: "right",
-    flexShrink: 1,
-    fontVariant: ["tabular-nums"],
-  },
-  keyValueTextStacked: {
-    textAlign: "left",
-  },
-  sectionTitle: { flexShrink: 1 },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    minHeight: 32,
-  },
-  sectionAction: {
-    minHeight: ControlSize.minimumTarget,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    marginVertical: -8,
-    marginHorizontal: -12,
-    borderRadius: Radii.control,
-  },
-  sectionActionLabel: {
-    ...Typography.button,
-    color: Colors.light.ink,
-  },
-  stat: {
-    padding: 16,
-    backgroundColor: Colors.light.surface,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    borderRadius: Radii.card,
-  },
-  statHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-  },
-  statLabel: {
-    ...Typography.label,
-    color: Colors.light.textSecondary,
-    flex: 1,
-  },
-  statValueRow: {
-    marginTop: 8,
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 4,
-  },
-  statSection: {
-    marginTop: 8,
-  },
-  statCaptionNext: {
-    marginTop: Spacing.half,
-  },
-  // wrap-reverse stacks full rows from the bottom, like feed in a hopper.
-  hopper: {
-    // Keeps pellets pellet-sized on tablets.
-    maxWidth: 200,
-    flexDirection: "row",
-    flexWrap: "wrap-reverse",
-    marginHorizontal: -2,
-  },
-  pellet: {
-    // Ten to a row, with 1% spare so rounding never wraps one early.
-    width: "7.4%",
-    aspectRatio: 1.4,
-    margin: "1.25%",
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.progressTrack,
-  },
-  progressTrack: {
-    height: 8,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.progressTrack,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: 8,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.accent,
-  },
-  progressTrackDark: {
-    backgroundColor: Colors.light.onInkLine,
-  },
-  progressFillDark: {
-    backgroundColor: Colors.light.onInk,
-  },
-  skeleton: {
-    backgroundColor: Colors.light.border,
-    borderRadius: Radii.card,
-  },
-  sheetScrim: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  sheet: {
-    flexShrink: 1,
-    alignSelf: "center",
-    width: "100%",
-    maxWidth: MaxContentWidth,
-    // Page grey, so white cards and fields read the same as on a page.
-    backgroundColor: Colors.light.background,
-    borderTopLeftRadius: Radii.bottomSheetTop,
-    borderTopRightRadius: Radii.bottomSheetTop,
-  },
-  sheetHandleArea: {
-    height: 32,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sheetHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.controlBorder,
-  },
-  sheetHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-  sheetTitle: {
-    ...Typography.title,
-    flex: 1,
-  },
-  // Lets the body shrink and scroll once the sheet reaches its max height.
-  sheetScroll: {
-    flexShrink: 1,
-  },
-  sheetBody: {
-    paddingHorizontal: 24,
-    paddingTop: 8,
-    gap: 12,
-  },
-  sheetFooter: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
-    gap: 8,
-  },
-  statusIcon: {
-    width: ControlSize.compact,
-    height: ControlSize.compact,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  statusLabel: {
-    alignSelf: "flex-start",
-    maxWidth: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minHeight: ControlSize.pill,
-    paddingVertical: 6,
-    paddingLeft: Spacing.two,
-    paddingRight: 10,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.surfaceMuted,
-  },
-  statusText: {
-    ...Typography.pill,
-    flexShrink: 1,
-  },
-  field: {
-    width: "100%",
-    gap: Spacing.two,
-  },
-  fieldLabel: {
-    ...Typography.label,
-  },
-  fieldLabelDisabled: {
-    color: Colors.light.textTertiary,
-  },
-  inputBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.two,
-    minHeight: ControlSize.minimumTarget,
-    paddingHorizontal: 15,
-    backgroundColor: Colors.light.surface,
-    borderColor: Colors.light.controlBorder,
-    borderWidth: 1,
-    borderRadius: Radii.control,
-  },
-  // 2 px border, so 1 px less padding keeps the text where it was.
-  inputBoxStrong: {
-    borderColor: Colors.light.ink,
-    borderWidth: 2,
-    paddingHorizontal: 14,
-  },
-  inputBoxDisabled: {
-    backgroundColor: Colors.light.surfaceMuted,
-    borderColor: Colors.light.border,
-  },
-  input: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 44,
-    padding: 0,
-    ...Typography.body,
-  },
-  inputDisabled: {
-    color: Colors.light.textSecondary,
-  },
-  inputSuffix: {
-    ...Typography.body,
-    color: Colors.light.textSecondary,
-  },
-  fieldHint: {
-    ...Typography.supporting,
-  },
-  fieldHintDisabled: {
-    color: Colors.light.textTertiary,
-  },
-  fieldError: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 6,
-  },
-  // Centres the 16 px icon on the 20 px first line of the message.
-  fieldErrorIcon: {
-    marginTop: Spacing.half,
-  },
-  fieldErrorText: {
-    fontFamily: InterFamilies.semibold,
-    fontSize: 14,
-    lineHeight: 20,
-    color: Colors.light.danger,
-    flex: 1,
-  },
-});
+const useStyles = themed(({ dark, Colors, Typography }) =>
+  StyleSheet.create({
+    card: {
+      width: "100%",
+      borderRadius: Radii.card,
+      padding: Spacing.card,
+    },
+    cardFlush: {
+      padding: 0,
+      gap: 0,
+      overflow: "hidden",
+    },
+    button: {
+      width: "100%",
+      minHeight: ControlSize.minimumTarget,
+      minWidth: ControlSize.minimumTarget,
+      alignItems: "center",
+      justifyContent: "center",
+      flexDirection: "row",
+      gap: Spacing.two,
+      borderRadius: Radii.pill,
+    },
+    buttonCompact: {
+      minHeight: ControlSize.compact,
+      paddingVertical: 9,
+      paddingLeft: 12,
+      paddingRight: 14,
+      gap: 6,
+      width: "auto",
+      alignSelf: "flex-start",
+    },
+    buttonFocused: {
+      outlineColor: Colors.ink,
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineOffset: 2,
+    },
+    buttonPressed: {
+      opacity: 0.72,
+    },
+    rowPressed: {
+      backgroundColor: Colors.background,
+    },
+    buttonText: {
+      ...Typography.button,
+      textAlign: "center",
+      flexShrink: 1,
+    },
+    emptyState: {
+      paddingVertical: Spacing.five,
+      paddingHorizontal: Spacing.four,
+      alignItems: "center",
+    },
+    emptyIcon: {
+      width: 56,
+      height: 56,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: Colors.surfaceMuted,
+      borderRadius: Radii.pill,
+    },
+    emptyTitle: {
+      textAlign: "center",
+      marginTop: Spacing.three,
+    },
+    emptyDescription: {
+      textAlign: "center",
+      marginTop: Spacing.one,
+    },
+    emptyAction: {
+      alignSelf: "stretch",
+      marginTop: Spacing.four,
+    },
+    disabled: {
+      opacity: 0.5,
+    },
+    divider: {
+      borderTopWidth: 1,
+      borderTopColor: Colors.border,
+    },
+    onPrimaryText: {
+      color: Colors.onPrimary,
+    },
+    onLightText: {
+      color: Colors.panel,
+    },
+    textColumn: {
+      flex: 1,
+      minWidth: 0,
+    },
+    selfCentered: {
+      alignSelf: "center",
+    },
+    iconButton: {
+      width: ControlSize.minimumTarget,
+      height: ControlSize.minimumTarget,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    iconButtonBadge: {
+      position: "absolute",
+      top: 8,
+      right: 8,
+      width: 12,
+      height: 12,
+      borderRadius: Radii.pill,
+      borderWidth: 2,
+      borderColor: Colors.surface,
+      backgroundColor: Colors.danger,
+    },
+    fab: {
+      width: 56,
+      height: 56,
+      borderRadius: Radii.pill,
+      overflow: "hidden",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: Colors.primary,
+    },
+    fabDisabled: {
+      backgroundColor: Colors.disabledBackground,
+    },
+    dropdownTarget: {
+      minWidth: ControlSize.minimumTarget,
+      minHeight: ControlSize.minimumTarget,
+      justifyContent: "center",
+    },
+    dropdownPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.one,
+      minHeight: ControlSize.pill,
+      paddingVertical: 6,
+      paddingLeft: 12,
+      paddingRight: Spacing.two,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.surfaceMuted,
+    },
+    segmentedTrack: {
+      flexDirection: "row",
+      padding: 4,
+      backgroundColor: Colors.surfaceMuted,
+      borderRadius: Radii.control,
+    },
+    segmentedDark: { backgroundColor: Colors.onInkLine },
+    segmentedStacked: { flexDirection: "column" },
+    segmentThumb: {
+      position: "absolute",
+      top: 4,
+      bottom: 4,
+      left: 4,
+      borderRadius: Radii.segment,
+      backgroundColor: Colors.primary,
+    },
+    segmentSelectedDark: { backgroundColor: Colors.onInk },
+    segmentStacked: { flex: 0, minHeight: ControlSize.minimumTarget },
+    segment: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: ControlSize.compact,
+      paddingVertical: 10,
+      paddingHorizontal: 8,
+      borderRadius: Radii.segment,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    segmentSelected: {
+      backgroundColor: Colors.primary,
+    },
+    segmentLabel: {
+      ...Typography.button,
+      maxWidth: "100%",
+      textAlign: "center",
+      color: Colors.textSecondary,
+    },
+    segmentLabelDisabled: {
+      color: Colors.controlBorder,
+    },
+    chip: {
+      minHeight: ControlSize.compact,
+      paddingVertical: 9,
+      paddingHorizontal: 16,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.surface,
+      borderWidth: 1,
+      borderColor: Colors.controlBorder,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    chipSelected: {
+      paddingVertical: 10,
+      paddingLeft: 12,
+      paddingRight: 16,
+      backgroundColor: Colors.primary,
+      borderWidth: 0,
+      flexDirection: "row",
+      gap: 6,
+    },
+    chipCompact: {
+      width: ControlSize.compact,
+      height: ControlSize.compact,
+      paddingVertical: 0,
+      paddingHorizontal: 0,
+      paddingLeft: 0,
+      paddingRight: 0,
+    },
+    chipLabel: {
+      fontFamily: InterFamilies.semibold,
+      fontSize: 14,
+      lineHeight: 20,
+      color: Colors.ink,
+    },
+    toggle: {
+      width: 52,
+      height: ControlSize.minimumTarget,
+      justifyContent: "center",
+    },
+    pendingWave: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 4,
+    },
+    pendingWaveBar: {
+      width: 4,
+      height: 10,
+      borderRadius: 2,
+      backgroundColor: Colors.textSecondary,
+    },
+    toggleTrack: {
+      width: 52,
+      height: 32,
+      padding: 4,
+      borderRadius: Radii.pill,
+      flexDirection: "row",
+      justifyContent: "flex-start",
+      backgroundColor: Colors.controlBorder,
+    },
+    toggleTrackOn: {
+      justifyContent: "flex-end",
+      backgroundColor: Colors.primary,
+    },
+    toggleThumb: {
+      width: 24,
+      height: 24,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.surface,
+    },
+    switchRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      minHeight: 56,
+    },
+    notice: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      borderRadius: Radii.control,
+      backgroundColor: Colors.surfaceMuted,
+    },
+    noticeIconTitled: {
+      marginTop: Spacing.half,
+    },
+    noticeText: {
+      flex: 1,
+      minWidth: 0,
+      gap: 4,
+    },
+    noticeBody: {
+      ...Typography.supporting,
+      color: Colors.textSecondary,
+    },
+    noticeBodyStrong: {
+      ...Typography.label,
+      color: Colors.ink,
+    },
+    noticeActions: {
+      marginTop: 8,
+      gap: 8,
+    },
+    listRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 12,
+      padding: 16,
+    },
+    activityRow: {
+      minHeight: ControlSize.minimumTarget,
+      paddingVertical: 12,
+      gap: Spacing.two,
+    },
+    activityIconWell: {
+      width: ControlSize.activityIconWell,
+      height: ControlSize.activityIconWell,
+    },
+    listRowCentered: {
+      alignItems: "center",
+    },
+    listRowWithAction: { padding: 0, gap: 0 },
+    listRowMain: {
+      flex: 1,
+      minWidth: 0,
+      alignSelf: "stretch",
+      paddingRight: 12,
+    },
+    listRowAction: {
+      alignSelf: "center",
+      paddingRight: 16,
+      paddingVertical: 16,
+    },
+    iconWell: {
+      width: ControlSize.iconWell,
+      height: ControlSize.iconWell,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.surfaceMuted,
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0,
+    },
+    listTitleRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "baseline",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    listRowTitle: {
+      ...Typography.listTitle,
+      flexShrink: 1,
+    },
+    listTitleStacked: {
+      flexDirection: "column",
+      alignItems: "flex-start",
+      gap: 2,
+    },
+    listMeta: {
+      ...Typography.supporting,
+      fontFamily: InterFamilies.medium,
+      fontVariant: ["tabular-nums"],
+      flexShrink: 1,
+      maxWidth: "100%",
+    },
+    listFooter: {
+      marginTop: 8,
+    },
+    keyValue: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      justifyContent: "space-between",
+      gap: 16,
+      paddingVertical: 12,
+    },
+    keyValueNode: {
+      alignItems: "center",
+    },
+    keyValueStacked: {
+      flexDirection: "column",
+      alignItems: "stretch",
+      gap: 4,
+    },
+    keyValueText: {
+      ...Typography.listTitle,
+      textAlign: "right",
+      flexShrink: 1,
+      fontVariant: ["tabular-nums"],
+    },
+    keyValueTextStacked: {
+      textAlign: "left",
+    },
+    sectionTitle: { flexShrink: 1 },
+    sectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      minHeight: 32,
+    },
+    sectionAction: {
+      minHeight: ControlSize.minimumTarget,
+      paddingVertical: 14,
+      paddingHorizontal: 12,
+      marginVertical: -8,
+      marginHorizontal: -12,
+      borderRadius: Radii.control,
+    },
+    sectionActionLabel: {
+      ...Typography.button,
+      color: Colors.ink,
+    },
+    stat: {
+      padding: 16,
+      backgroundColor: Colors.surface,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: Radii.card,
+    },
+    statHeader: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 8,
+    },
+    statLabel: {
+      ...Typography.label,
+      color: Colors.textSecondary,
+      flex: 1,
+    },
+    statValueRow: {
+      marginTop: 8,
+      flexDirection: "row",
+      alignItems: "baseline",
+      gap: 4,
+    },
+    statSection: {
+      marginTop: 8,
+    },
+    statCaptionNext: {
+      marginTop: Spacing.half,
+    },
+    // wrap-reverse stacks full rows from the bottom, like feed in a hopper.
+    hopper: {
+      // Keeps pellets pellet-sized on tablets.
+      maxWidth: 200,
+      flexDirection: "row",
+      flexWrap: "wrap-reverse",
+      marginHorizontal: -2,
+    },
+    pellet: {
+      // Ten to a row, with 1% spare so rounding never wraps one early.
+      width: "7.4%",
+      aspectRatio: 1.4,
+      margin: "1.25%",
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.progressTrack,
+    },
+    progressTrack: {
+      height: 8,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.progressTrack,
+      overflow: "hidden",
+    },
+    progressFill: {
+      height: 8,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.accent,
+    },
+    progressTrackDark: {
+      backgroundColor: Colors.onInkLine,
+    },
+    progressFillDark: {
+      backgroundColor: Colors.onInk,
+    },
+    skeleton: {
+      backgroundColor: Colors.border,
+      borderRadius: Radii.card,
+    },
+    sheetScrim: {
+      flex: 1,
+      justifyContent: "flex-end",
+    },
+    sheet: {
+      flexShrink: 1,
+      alignSelf: "center",
+      width: "100%",
+      maxWidth: MaxContentWidth,
+      // Page grey, so white cards and fields read the same as on a page.
+      backgroundColor: Colors.background,
+      borderTopLeftRadius: Radii.bottomSheetTop,
+      borderTopRightRadius: Radii.bottomSheetTop,
+      // Dimmed dark pages are as dark as the sheet, so its edge needs a line.
+      borderTopWidth: dark ? 1 : 0,
+      borderTopColor: Colors.border,
+    },
+    sheetHandleArea: {
+      height: 32,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    sheetHandle: {
+      width: 36,
+      height: 4,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.controlBorder,
+    },
+    sheetHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 24,
+    },
+    sheetTitle: {
+      ...Typography.title,
+      flex: 1,
+    },
+    // Lets the body shrink and scroll once the sheet reaches its max height.
+    sheetScroll: {
+      flexShrink: 1,
+    },
+    sheetBody: {
+      paddingHorizontal: 24,
+      paddingTop: 8,
+      gap: 12,
+    },
+    sheetFooter: {
+      paddingHorizontal: 24,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: Colors.border,
+      gap: 8,
+    },
+    statusIcon: {
+      width: ControlSize.compact,
+      height: ControlSize.compact,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    statusLabel: {
+      alignSelf: "flex-start",
+      maxWidth: "100%",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      minHeight: ControlSize.pill,
+      paddingVertical: 6,
+      paddingLeft: Spacing.two,
+      paddingRight: 10,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.surfaceMuted,
+    },
+    statusText: {
+      ...Typography.pill,
+      flexShrink: 1,
+    },
+    field: {
+      width: "100%",
+      gap: Spacing.two,
+    },
+    fieldLabel: {
+      ...Typography.label,
+    },
+    fieldLabelDisabled: {
+      color: Colors.textTertiary,
+    },
+    inputBox: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.two,
+      minHeight: ControlSize.minimumTarget,
+      paddingHorizontal: 15,
+      backgroundColor: Colors.surface,
+      borderColor: Colors.controlBorder,
+      borderWidth: 1,
+      borderRadius: Radii.control,
+    },
+    // 2 px border, so 1 px less padding keeps the text where it was.
+    inputBoxStrong: {
+      borderColor: Colors.ink,
+      borderWidth: 2,
+      paddingHorizontal: 14,
+    },
+    inputBoxDisabled: {
+      backgroundColor: Colors.surfaceMuted,
+      borderColor: Colors.border,
+    },
+    input: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: 44,
+      padding: 0,
+      ...Typography.body,
+    },
+    inputDisabled: {
+      color: Colors.textSecondary,
+    },
+    inputSuffix: {
+      ...Typography.body,
+      color: Colors.textSecondary,
+    },
+    fieldHint: {
+      ...Typography.supporting,
+    },
+    fieldHintDisabled: {
+      color: Colors.textTertiary,
+    },
+    fieldError: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 6,
+    },
+    // Centres the 16 px icon on the 20 px first line of the message.
+    fieldErrorIcon: {
+      marginTop: Spacing.half,
+    },
+    fieldErrorText: {
+      fontFamily: InterFamilies.semibold,
+      fontSize: 14,
+      lineHeight: 20,
+      color: Colors.danger,
+      flex: 1,
+    },
+  }),
+);

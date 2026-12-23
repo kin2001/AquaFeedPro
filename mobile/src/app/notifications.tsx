@@ -11,7 +11,7 @@ import {
   Sheet,
 } from "@/components/app-shell";
 import { relativeDayLabel } from "@/components/feed-status";
-import { Typography } from "@/constants/theme";
+import { useTheme } from "@/constants/theme";
 import {
   alertLine,
   alertTitle,
@@ -56,6 +56,7 @@ function confirmClear() {
 }
 
 export default function NotificationsScreen() {
+  const { Typography } = useTheme();
   const { width } = useWindowDimensions();
   const alerts = useAlerts();
   const unread = useUnreadCount();

@@ -47,7 +47,7 @@ import {
   clockParts,
   relativeDayLabel,
 } from "@/components/feed-status";
-import { Colors, IconSize, Radii, Typography } from "@/constants/theme";
+import { IconSize, Radii, themed, useTheme } from "@/constants/theme";
 import { useUnreadCount } from "@/lib/alerts";
 import { useDeviceAccess } from "@/lib/device-access";
 import {
@@ -212,6 +212,7 @@ function Bubble({
   duration: number;
   delay: number;
 }) {
+  const styles = useStyles();
   const rise = useMotionLoop(duration, delay);
   return (
     <Animated.View
@@ -247,6 +248,7 @@ function Bubble({
 
 /** Marks the newest graph point while the reading is fresh. */
 function LivePoint({ x, y }: { x: number; y: number }) {
+  const styles = useStyles();
   const pulse = useMotionLoop(2200);
   return (
     <View style={[styles.livePoint, { left: x - 5, top: y - 5 }]}>
@@ -326,6 +328,8 @@ function GraphReveal({
 }
 
 export default function HomeScreen() {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
   const { fontScale, width: screenWidth } = useWindowDimensions();
   const unread = useUnreadCount();
   const bell = (
@@ -1114,12 +1118,12 @@ export default function HomeScreen() {
                             >
                               <Stop
                                 offset="0"
-                                stopColor={Colors.light.accentOnInk}
+                                stopColor={Colors.accentOnInk}
                                 stopOpacity={0.26}
                               />
                               <Stop
                                 offset="1"
-                                stopColor={Colors.light.accentOnInk}
+                                stopColor={Colors.accentOnInk}
                                 stopOpacity={0.02}
                               />
                             </LinearGradient>
@@ -1135,7 +1139,7 @@ export default function HomeScreen() {
                             <Path
                               key={"line-" + index}
                               d={d}
-                              stroke={Colors.light.accentOnInk}
+                              stroke={Colors.accentOnInk}
                               strokeWidth={2.5}
                               strokeLinecap="round"
                               strokeLinejoin="round"
@@ -1148,7 +1152,7 @@ export default function HomeScreen() {
                               cx={dot.x}
                               cy={dot.y}
                               r={2.5}
-                              fill={Colors.light.accentOnInk}
+                              fill={Colors.accentOnInk}
                             />
                           ))}
                         </Svg>
@@ -1261,14 +1265,14 @@ export default function HomeScreen() {
                   <View style={styles.inspectButtons}>
                     <IconButton
                       icon="chevron-left"
-                      color={Colors.light.onInk}
+                      color={Colors.onInk}
                       accessibilityLabel="Inspect previous graph point"
                       disabled={selectedIndex <= 0}
                       onPress={() => inspectPoint(selectedIndex - 1)}
                     />
                     <IconButton
                       icon="chevron-right"
-                      color={Colors.light.onInk}
+                      color={Colors.onInk}
                       accessibilityLabel="Inspect next graph point"
                       disabled={selectedIndex >= points.length - 1}
                       onPress={() => inspectPoint(selectedIndex + 1)}
@@ -1319,14 +1323,12 @@ export default function HomeScreen() {
               }
               style={[
                 styles.inspectToggle,
-                inspectionOpen && { backgroundColor: Colors.light.onInk },
+                inspectionOpen && { backgroundColor: Colors.onInk },
               ]}
             >
               <DecorativeIcon
                 name="crosshair"
-                color={
-                  inspectionOpen ? Colors.light.primary : Colors.light.onInk
-                }
+                color={inspectionOpen ? Colors.panel : Colors.onInk}
               />
             </MotionPressable>
           </View>
@@ -1504,147 +1506,149 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  group: { gap: 12 },
-  recent: { gap: 8, marginTop: 8 },
-  hero: { overflow: "hidden" },
-  onHero: { color: Colors.light.onInk },
-  onHeroSecondary: { color: Colors.light.onInkSecondary },
-  // Same line height as a reading, so the card does not jump when one arrives.
-  noReading: { fontSize: 32, color: Colors.light.onInkSecondary },
-  heroLabel: {
-    ...Typography.label,
-    color: Colors.light.onInkSecondary,
-  },
-  heroStatus: {
-    ...Typography.supporting,
-    color: Colors.light.onInkSecondary,
-  },
-  readingRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  reading: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    gap: 8,
-  },
-  graphNote: { marginTop: 16 },
-  graphLoading: { minHeight: 180 },
-  chart: { marginTop: 16 },
-  graphRow: { flexDirection: "row" },
-  axisLabels: {
-    width: 28,
-    marginVertical: -8,
-    justifyContent: "space-between",
-    alignItems: "flex-end",
-  },
-  axisText: { ...Typography.metadata, color: Colors.light.onInkSecondary },
-  // The water runs off the card's left edge; the right gutter holds the scale.
-  plot: { flex: 1, marginLeft: -16, overflow: "visible" },
-  gridLine: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.onInkLine,
-  },
-  limitMark: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
-  limitLine: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    borderBottomWidth: 1,
-    borderStyle: "dashed",
-    borderBottomColor: Colors.light.onInkSecondary,
-  },
-  bubble: {
-    position: "absolute",
-    top: 0,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.onInk,
-  },
-  livePoint: { position: "absolute", width: 10, height: 10 },
-  livePulse: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.accentOnInk,
-  },
-  liveDot: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.light.onInk,
-  },
-  cursor: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: 1,
-    backgroundColor: Colors.light.onInk,
-  },
-  marker: {
-    position: "absolute",
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: Colors.light.primary,
-    borderWidth: 3,
-    borderColor: Colors.light.onInk,
-  },
-  axisEnds: { flexDirection: "row", marginTop: 8, paddingRight: 28 },
-  axisStart: { flex: 1, textAlign: "left" },
-  axisEnd: { flex: 1, textAlign: "right" },
-  rangeRow: {
-    marginTop: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  inspectToggle: {
-    width: 48,
-    height: 48,
-    borderRadius: Radii.control,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.light.onInkLine,
-  },
-  inspection: {
-    marginTop: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  inspectText: { flex: 1, minWidth: 0 },
-  inspectButtons: { flexDirection: "row", marginRight: -12 },
-  inspectValueRow: { flexDirection: "row", alignItems: "baseline", gap: 4 },
-  inspectValue: {
-    ...Typography.title,
-    color: Colors.light.onInk,
-    flexShrink: 1,
-  },
-  inspectUnit: { ...Typography.label, color: Colors.light.onInkSecondary },
-  tiles: { flexDirection: "row", gap: 12 },
-  tilesStacked: { flexDirection: "column" },
-  tile: {
-    flex: 1,
-    minWidth: 0,
-    padding: 16,
-    borderRadius: Radii.card,
-    backgroundColor: Colors.light.surface,
-  },
-  panelLabel: { ...Typography.label, color: Colors.light.textSecondary },
-  panelValue: {
-    marginTop: 4,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    gap: 4,
-  },
-  lowFeed: { marginTop: 8 },
-  tileVisual: { marginTop: "auto", paddingTop: 12 },
-  feedNow: { minHeight: 52 },
-});
+const useStyles = themed(({ Colors, Typography }) =>
+  StyleSheet.create({
+    group: { gap: 12 },
+    recent: { gap: 8, marginTop: 8 },
+    hero: { overflow: "hidden" },
+    onHero: { color: Colors.onInk },
+    onHeroSecondary: { color: Colors.onInkSecondary },
+    // Same line height as a reading, so the card does not jump when one arrives.
+    noReading: { fontSize: 32, color: Colors.onInkSecondary },
+    heroLabel: {
+      ...Typography.label,
+      color: Colors.onInkSecondary,
+    },
+    heroStatus: {
+      ...Typography.supporting,
+      color: Colors.onInkSecondary,
+    },
+    readingRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    reading: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "baseline",
+      gap: 8,
+    },
+    graphNote: { marginTop: 16 },
+    graphLoading: { minHeight: 180 },
+    chart: { marginTop: 16 },
+    graphRow: { flexDirection: "row" },
+    axisLabels: {
+      width: 28,
+      marginVertical: -8,
+      justifyContent: "space-between",
+      alignItems: "flex-end",
+    },
+    axisText: { ...Typography.metadata, color: Colors.onInkSecondary },
+    // The water runs off the card's left edge; the right gutter holds the scale.
+    plot: { flex: 1, marginLeft: -16, overflow: "visible" },
+    gridLine: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.onInkLine,
+    },
+    limitMark: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
+    limitLine: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      borderBottomWidth: 1,
+      borderStyle: "dashed",
+      borderBottomColor: Colors.onInkSecondary,
+    },
+    bubble: {
+      position: "absolute",
+      top: 0,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.onInk,
+    },
+    livePoint: { position: "absolute", width: 10, height: 10 },
+    livePulse: {
+      ...StyleSheet.absoluteFill,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.accentOnInk,
+    },
+    liveDot: {
+      ...StyleSheet.absoluteFill,
+      borderRadius: Radii.pill,
+      backgroundColor: Colors.onInk,
+    },
+    cursor: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      width: 1,
+      backgroundColor: Colors.onInk,
+    },
+    marker: {
+      position: "absolute",
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      backgroundColor: Colors.panel,
+      borderWidth: 3,
+      borderColor: Colors.onInk,
+    },
+    axisEnds: { flexDirection: "row", marginTop: 8, paddingRight: 28 },
+    axisStart: { flex: 1, textAlign: "left" },
+    axisEnd: { flex: 1, textAlign: "right" },
+    rangeRow: {
+      marginTop: 12,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    inspectToggle: {
+      width: 48,
+      height: 48,
+      borderRadius: Radii.control,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: Colors.onInkLine,
+    },
+    inspection: {
+      marginTop: 8,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    inspectText: { flex: 1, minWidth: 0 },
+    inspectButtons: { flexDirection: "row", marginRight: -12 },
+    inspectValueRow: { flexDirection: "row", alignItems: "baseline", gap: 4 },
+    inspectValue: {
+      ...Typography.title,
+      color: Colors.onInk,
+      flexShrink: 1,
+    },
+    inspectUnit: { ...Typography.label, color: Colors.onInkSecondary },
+    tiles: { flexDirection: "row", gap: 12 },
+    tilesStacked: { flexDirection: "column" },
+    tile: {
+      flex: 1,
+      minWidth: 0,
+      padding: 16,
+      borderRadius: Radii.card,
+      backgroundColor: Colors.surface,
+    },
+    panelLabel: { ...Typography.label, color: Colors.textSecondary },
+    panelValue: {
+      marginTop: 4,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "baseline",
+      gap: 4,
+    },
+    lowFeed: { marginTop: 8 },
+    tileVisual: { marginTop: "auto", paddingTop: 12 },
+    feedNow: { minHeight: 52 },
+  }),
+);

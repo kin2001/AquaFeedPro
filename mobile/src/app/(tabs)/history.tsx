@@ -30,7 +30,7 @@ import {
   type HistoryStatus,
 } from "@/components/history-status-select";
 import { relativeDayLabel } from "@/components/feed-status";
-import { Colors, IconSize, Spacing, Typography } from "@/constants/theme";
+import { IconSize, Spacing, themed, useTheme } from "@/constants/theme";
 import { useDeviceAccess } from "@/lib/device-access";
 import {
   useDeviceUpdates,
@@ -79,6 +79,8 @@ function HistorySummaryCard({
   scope: string;
   explanation: string;
 }) {
+  const { Colors, Typography } = useTheme();
+  const styles = useStyles();
   const { fontScale } = useWindowDimensions();
   const [helpOpen, setHelpOpen] = useState(false);
   const share = total > 0 ? Math.round((count / total) * 100) : 0;
@@ -120,10 +122,10 @@ function HistorySummaryCard({
               size={IconSize.nav}
               color={
                 !attention
-                  ? Colors.light.accentOnInk
+                  ? Colors.accentOnInk
                   : count > 0
-                    ? Colors.light.warn
-                    : Colors.light.textTertiary
+                    ? Colors.warn
+                    : Colors.textTertiary
               }
             />
           </View>
@@ -158,6 +160,8 @@ function HistorySummaryCard({
 }
 
 export default function HistoryScreen() {
+  const { Typography } = useTheme();
+  const styles = useStyles();
   const {
     selectedDevice,
     selectedDeviceId,
@@ -633,23 +637,25 @@ export default function HistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  stats: { gap: Spacing.two },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.cardGap },
-  tile: { flex: 1, minWidth: 0 },
-  summaryTile: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
-  summaryAction: { flex: 1, minHeight: 48 },
-  summaryCard: { flex: 1, minWidth: 0 },
-  summaryLabel: { ...Typography.label, color: Colors.light.textSecondary },
-  summaryValue: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  onDeep: { color: Colors.light.onInk },
-  onDeepSoft: { color: Colors.light.onInkSecondary },
-  loading: { gap: Spacing.cardGap },
-  dateRange: { flexDirection: "row", gap: Spacing.cardGap },
-  filterSection: { gap: Spacing.two, marginBottom: Spacing.two },
-  resetAction: { minHeight: 48, paddingRight: 0 },
-});
+const useStyles = themed(({ Colors, Typography }) =>
+  StyleSheet.create({
+    stats: { gap: Spacing.two },
+    tiles: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.cardGap },
+    tile: { flex: 1, minWidth: 0 },
+    summaryTile: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+    summaryAction: { flex: 1, minHeight: 48 },
+    summaryCard: { flex: 1, minWidth: 0 },
+    summaryLabel: { ...Typography.label, color: Colors.textSecondary },
+    summaryValue: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    onDeep: { color: Colors.onInk },
+    onDeepSoft: { color: Colors.onInkSecondary },
+    loading: { gap: Spacing.cardGap },
+    dateRange: { flexDirection: "row", gap: Spacing.cardGap },
+    filterSection: { gap: Spacing.two, marginBottom: Spacing.two },
+    resetAction: { minHeight: 48, paddingRight: 0 },
+  }),
+);

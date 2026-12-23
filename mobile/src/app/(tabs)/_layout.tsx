@@ -56,7 +56,12 @@ import {
   TabEntryContext,
   useReducedMotion,
 } from "@/components/motion";
-import { Colors, InterFamilies, MaxContentWidth } from "@/constants/theme";
+import {
+  InterFamilies,
+  MaxContentWidth,
+  themed,
+  useTheme,
+} from "@/constants/theme";
 import { useDeviceAccess } from "@/lib/device-access";
 
 function DockForeground({
@@ -70,6 +75,8 @@ function DockForeground({
   icon: (typeof icons)[keyof typeof icons];
   label: string;
 }) {
+  const { Colors } = useTheme();
+  const styles = useStyles();
   const scrub = useContext(TabScrubContext);
   const near = useDerivedValue(
     () =>
@@ -103,16 +110,14 @@ function DockForeground({
       importantForAccessibility="no-hide-descendants"
       style={[styles.foreground, liftStyle]}
     >
-      <Lucide name={icon} size={21} color={Colors.light.textTertiary} />
+      <Lucide name={icon} size={21} color={Colors.textTertiary} />
       <Text style={styles.label}>{label}</Text>
       <Reanimated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, styles.foreground, foregroundStyle]}
       >
-        <Lucide name={icon} size={21} color={Colors.light.onInk} />
-        <Text style={[styles.label, { color: Colors.light.onInk }]}>
-          {label}
-        </Text>
+        <Lucide name={icon} size={21} color={Colors.onPrimary} />
+        <Text style={[styles.label, { color: Colors.onPrimary }]}>{label}</Text>
       </Reanimated.View>
     </Reanimated.View>
   );
@@ -156,6 +161,7 @@ export function FloatingDock({
   allowPress?: () => boolean;
   onPressStart?: () => void;
 }) {
+  const styles = useStyles();
   const [width, setWidth] = useState(0);
   const [keyboard, setKeyboard] = useState(false);
   const scrub = useContext(TabScrubContext);
@@ -298,6 +304,7 @@ function ScrubbableTabs({
   declaredRouteNames,
   preload,
 }: TabContentProps) {
+  const { Colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [clearance, onHeight] = useState(73 + insets.bottom + 12);
   const state = declaredTabs({
@@ -457,7 +464,7 @@ function ScrubbableTabs({
       style={{
         flex: 1,
         overflow: "hidden",
-        backgroundColor: Colors.light.background,
+        backgroundColor: Colors.background,
       }}
     >
       <FloatingDockClearance.Provider value={clearance}>
@@ -538,50 +545,57 @@ export default function TabLayout() {
   );
 }
 
-const styles = StyleSheet.create({
-  position: { position: "absolute", left: 16, right: 16, alignItems: "center" },
-  // Keep the gesture detector's native host mounted across IME changes.
-  dockHidden: { opacity: 0 },
-  dock: {
-    width: "100%",
-    maxWidth: MaxContentWidth,
-    padding: 7,
-    borderRadius: 27,
-    backgroundColor: Colors.light.surface,
-    ...Platform.select({
-      ios: {
-        shadowColor: Colors.light.primary,
-        shadowOffset: { width: 0, height: 9 },
-        shadowOpacity: 0.22,
-        shadowRadius: 30,
-      },
-      android: { elevation: 12 },
-      default: { boxShadow: "0px 10px 32px rgba(24,24,27,0.14)" },
-    }),
-  },
-  track: { flexDirection: "row" },
-  selection: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    borderRadius: 20,
-    backgroundColor: Colors.light.primary,
-  },
-  item: {
-    flex: 1,
-    minHeight: 59,
-    minWidth: 48,
-    paddingVertical: 8,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 3,
-    borderRadius: 20,
-  },
-  foreground: { alignItems: "center", justifyContent: "center", gap: 3 },
-  label: {
-    fontFamily: InterFamilies.semibold,
-    fontSize: 11,
-    lineHeight: 14,
-    color: Colors.light.textTertiary,
-  },
-});
+const useStyles = themed(({ Colors }) =>
+  StyleSheet.create({
+    position: {
+      position: "absolute",
+      left: 16,
+      right: 16,
+      alignItems: "center",
+    },
+    // Keep the gesture detector's native host mounted across IME changes.
+    dockHidden: { opacity: 0 },
+    dock: {
+      width: "100%",
+      maxWidth: MaxContentWidth,
+      padding: 7,
+      borderRadius: 27,
+      backgroundColor: Colors.dock,
+      ...Platform.select({
+        ios: {
+          shadowColor: "#18181B",
+          shadowOffset: { width: 0, height: 9 },
+          shadowOpacity: 0.22,
+          shadowRadius: 30,
+        },
+        android: { elevation: 12 },
+        default: { boxShadow: "0px 10px 32px rgba(24,24,27,0.14)" },
+      }),
+    },
+    track: { flexDirection: "row" },
+    selection: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      borderRadius: 20,
+      backgroundColor: Colors.primary,
+    },
+    item: {
+      flex: 1,
+      minHeight: 59,
+      minWidth: 48,
+      paddingVertical: 8,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 3,
+      borderRadius: 20,
+    },
+    foreground: { alignItems: "center", justifyContent: "center", gap: 3 },
+    label: {
+      fontFamily: InterFamilies.semibold,
+      fontSize: 11,
+      lineHeight: 14,
+      color: Colors.textTertiary,
+    },
+  }),
+);

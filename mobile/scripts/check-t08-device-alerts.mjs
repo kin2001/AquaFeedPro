@@ -5,6 +5,7 @@ import { Readable } from "node:stream";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+import { themeMock } from "./theme-mock.mjs";
 
 const installationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const selectedDeviceId = "22222222-2222-4222-8222-222222222222";
@@ -299,7 +300,8 @@ function screenModules(react, useDeviceAccess, updates, params = {}) {
     "expo-constants": {},
     "@/components/app-shell": new Proxy({}, { get: (_target, name) => name }),
     "@/components/motion": { MotionSection: "MotionSection" },
-    "@/constants/theme": { Spacing: {}, Typography: {} },
+    "@/constants/theme": themeMock,
+    "@/lib/appearance": { useAppearance: () => "system" },
     "@/lib/device-access": { useDeviceAccess },
     "@/lib/device-access-state": { isUuid: () => true },
     "@/lib/device-updates": { useDeviceUpdates: () => updates.api },

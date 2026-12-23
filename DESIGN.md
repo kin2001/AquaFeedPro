@@ -8,6 +8,8 @@ Visual revision: October 12, 2026 — Mono Ink replaces Graphite Bento. Behaviou
 
 Visual revision: December 23, 2026 — Mono Ink, second edition (owner request). Same black, white and grey, now with one black panel per screen, softer shapes, status colours and more motion. Section 2 is current; where a wireframe in sections 3–9 shows an older layout, the app is the reference. Behaviour is unchanged.
 
+Addition: December 23, 2026 — dark theme and an Appearance choice in Settings (owner request).
+
 ## 1. Purpose and scope
 
 AquaFeed Pro is a phone-first application for monitoring dissolved oxygen (DO), monitoring remaining feed, managing multiple feeding schedules, issuing confirmed manual feeding commands, reviewing feeding history, and pairing or removing feeder devices.
@@ -31,34 +33,38 @@ This document specifies the approved design, not an assertion that the firmware 
 
 ### Colors
 
-| Token | Value | Purpose |
-| --- | --- | --- |
-| `background` | `#F4F4F5` | Page and sheet background |
-| `surface` | `#FFFFFF` | Cards, sheets, inputs, navigation |
-| `surface-muted` | `#E9E9EC` | Segmented track, icon wells, pills, info notices |
-| `ink` | `#18181B` | Headings, readings, primary button, the black block |
-| `primary` | `#18181B` | Primary buttons and selected navigation |
-| `text` | `#18181B` | Default text |
-| `text-secondary` | `#52525B` | Supporting copy, units, all small text on muted surfaces |
-| `text-tertiary` | `#66666E` | Metadata, overlines |
-| `border` | `#E4E4E7` | Separators and loading placeholders; cards have no border |
-| `control-border` | `#85858E` | Input boundaries, outline buttons, unchecked controls |
-| `on-ink` | `#FAFAFA` | Titles, labels and icons on the black block |
-| `on-ink-secondary` | `#A9A9B2` | Supporting copy on the black block |
-| `progress-track` | `#E4E4E7` | Unfilled progress bars |
-| `accent` / `accent-on-ink` | `#18181B` / `#F4F4F5` | Live data: oxygen line, feed pellets, day track |
-| `on-ink-line` | `rgba(250, 250, 250, 0.16)` | Graph grid and tracks on the black panel |
-| `good` / `good-soft` | `#17733F` / `#E3F3E8` | Completed, online, within limits |
-| `warn` / `warn-soft` | `#945200` / `#FCEFD6` | Needs attention, low feed, outside limits |
-| `danger` / `danger-soft` | `#B42D26` / `#FBE7E5` | Failed, errors, unread badge |
-| `disabled-background` | `#E4E4E7` | Disabled buttons |
-| `disabled-text` | `#606068` | Disabled labels |
-| `inverse-disabled-background` | `#52525B` | Disabled button on the black block |
-| `scrim` | `rgba(24, 24, 27, 0.45)` | Behind sheets |
+| Token | Light | Dark | Purpose |
+| --- | --- | --- | --- |
+| `background` | `#F4F4F5` | `#09090B` | Page and sheet background |
+| `surface` | `#FFFFFF` | `#18181B` | Cards, sheets, inputs, navigation |
+| `surface-muted` | `#E9E9EC` | `#27272A` | Segmented track, icon wells, pills, info notices |
+| `ink` | `#18181B` | `#F4F4F5` | Headings, readings, default text |
+| `primary` | `#18181B` | `#F4F4F5` | Primary buttons and selected navigation |
+| `on-primary` | `#FAFAFA` | `#18181B` | Labels and icons on `primary` |
+| `panel` | `#18181B` | `#27272A` | The one strong panel per screen, dark in both themes |
+| `dock` | `#FFFFFF` | `#27272A` | Floating navigation |
+| `text-secondary` | `#52525B` | `#B4B4BD` | Supporting copy, units, all small text on muted surfaces |
+| `text-tertiary` | `#66666E` | `#A1A1AA` | Metadata, overlines |
+| `border` | `#E4E4E7` | `#303035` | Separators and loading placeholders; cards have no border |
+| `control-border` | `#85858E` | `#7C7C87` | Input boundaries, outline buttons, unchecked controls |
+| `on-ink` | `#FAFAFA` | `#FAFAFA` | Titles, labels and icons on the black block |
+| `on-ink-secondary` | `#A9A9B2` | `#B4B4BD` | Supporting copy on the black block |
+| `progress-track` | `#E4E4E7` | `#303035` | Unfilled progress bars |
+| `accent` / `accent-on-ink` | `#18181B` / `#F4F4F5` | `#F4F4F5` / `#F4F4F5` | Live data: oxygen line, feed pellets, day track |
+| `on-ink-line` | `rgba(250, 250, 250, 0.16)` | same | Graph grid and tracks on the black panel |
+| `good` / `good-soft` | `#17733F` / `#E3F3E8` | `#5CD68D` / `#12331F` | Completed, online, within limits |
+| `warn` / `warn-soft` | `#945200` / `#FCEFD6` | `#F2B24C` / `#3A2A0C` | Needs attention, low feed, outside limits |
+| `danger` / `danger-soft` | `#B42D26` / `#FBE7E5` | `#FF8A80` / `#40191A` | Failed, errors, unread badge |
+| `disabled-background` | `#E4E4E7` | `#27272A` | Disabled buttons |
+| `disabled-text` | `#606068` | `#94949E` | Disabled labels |
+| `inverse-disabled-background` | `#52525B` | `#52525B` | Disabled button on the black block |
+| `scrim` | `rgba(24, 24, 27, 0.45)` | `rgba(0, 0, 0, 0.6)` | Behind sheets |
 
 Colour means status and nothing else. Do not tint backgrounds, cards or controls.
 
-Primary buttons use `primary` backgrounds and `on-ink` labels. Secondary buttons use white backgrounds, dark labels, and visible borders. Text actions use dark text. Inverse buttons sit on the black block: white background, dark label.
+Settings offers **Default** (follows the phone), **Light** and **Dark**. The choice is saved on the phone, is not a feeder setting, and changes the open app at once. In dark, buttons turn white with black labels and the panel lifts off the page instead of darkening. The opening stays black in both.
+
+Primary buttons use `primary` backgrounds and `on-primary` labels. Secondary buttons use `surface` backgrounds, `ink` labels, and visible borders. Text actions use `ink`. Inverse buttons sit on the panel: white background, dark label.
 
 Every status uses a readable label and an appropriate icon; its colour is an addition, never the only signal.
 
