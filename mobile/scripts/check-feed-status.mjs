@@ -385,7 +385,7 @@ assert.equal(nodes(tree, "HistorySummaryCard").length, 0);
 tree = await settleHistory();
 assert.equal(
   nodes(tree, "FeedingRow")[0].props.timeText,
-  "12:05 PM · Received · execution time unknown",
+  "12:05 PM",
   "an unknown execution time displays the Philippine receive time",
 );
 assert.equal(
@@ -623,9 +623,10 @@ for (let i = 0; i < 6; i++) {
 const disclosure = () => nodes(renderDetail(), "Pressable")[0];
 assert.ok(
   nodes(renderDetail(), "KeyValue").some(
-    (node) => node.props.label === "Received · execution time unknown",
+    (node) =>
+      node.props.label === "Execution time" && node.props.value === "Unknown",
   ),
-  "details explain that the displayed receive time is not an execution time",
+  "details say the execution time is unknown instead of showing the receive time as one",
 );
 assert.equal(
   disclosure().props["aria-expanded"],

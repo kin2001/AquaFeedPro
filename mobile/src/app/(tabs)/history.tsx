@@ -124,14 +124,14 @@ function HistorySummaryCard({
                 !attention
                   ? Colors.accentOnInk
                   : count > 0
-                    ? Colors.warn
+                    ? Colors.danger
                     : Colors.textTertiary
               }
             />
           </View>
           <ProgressBar
             tone={attention ? "light" : "dark"}
-            low={attention}
+            fill={attention ? Colors.danger : undefined}
             scope={scope}
             value={share}
             animated={eligible}
@@ -512,10 +512,6 @@ export default function HistoryScreen() {
                 explanation="Includes failed and unknown outcomes. An unknown outcome does not confirm whether feeding completed; open the record for details."
               />
             </View>
-            <Text style={Typography.metadata}>
-              Execution time when known; otherwise labeled receipt time. Refresh
-              to include late uploads.
-            </Text>
           </MotionSection>
           {groups.map((group) => (
             <View key={group.label} style={styles.stats}>
@@ -528,7 +524,9 @@ export default function HistoryScreen() {
                     record={record}
                     simulated={selectedDevice.isSimulated}
                     divider={index > 0}
-                    timeText={`${formatPhilippineTime(feedChronology(record).instant)} · ${feedChronology(record).label}`}
+                    timeText={formatPhilippineTime(
+                      feedChronology(record).instant,
+                    )}
                     onPress={() => openRecord(record)}
                   />
                 ))}

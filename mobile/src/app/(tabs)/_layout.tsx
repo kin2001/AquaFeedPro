@@ -199,6 +199,11 @@ export function FloatingDock({
         keyboard && styles.dockHidden,
       ]}
     >
+      {/* Page colour below the bar, so list text does not show under it. */}
+      <View
+        pointerEvents="none"
+        style={[styles.underDock, { bottom: -(insets.bottom + 12) }]}
+      />
       <View
         style={styles.dock}
         onLayout={(event) =>
@@ -552,6 +557,13 @@ const useStyles = themed(({ Colors }) =>
       left: 16,
       right: 16,
       alignItems: "center",
+    },
+    underDock: {
+      position: "absolute",
+      top: 40,
+      left: -16,
+      right: -16,
+      backgroundColor: Colors.background,
     },
     // Keep the gesture detector's native host mounted across IME changes.
     dockHidden: { opacity: 0 },

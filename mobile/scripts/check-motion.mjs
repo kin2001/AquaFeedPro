@@ -814,6 +814,7 @@ const kit = load("../src/components/bento-kit.tsx", {
   "./button-state": load("../src/components/button-state.ts"),
   "./motion": motion,
   "./feed-status": load("../src/components/feed-status.ts"),
+  "@/lib/monitoring-time": load("../src/lib/monitoring-time.ts"),
   "@/constants/theme": theme,
 });
 assert.equal(
@@ -821,26 +822,51 @@ assert.equal(
   "function",
   "Home and History need one compact accessible feeding row",
 );
+const compactRowRecord = {
+  source: "scheduled",
+  status: "completed",
+  targets: [{ nozzle_number: 1, dose: { mode: "grams", amount_g: 25 } }],
+  nozzle_results: [
+    {
+      nozzle_number: 1,
+      measurement_quality: "valid",
+      measured_dispensed_g: 24.8,
+    },
+  ],
+};
 const compactRow = kit.FeedingRow({
-  record: {
-    source: "scheduled",
-    status: "completed",
-    targets: [{ nozzle_number: 1, dose: { mode: "grams", amount_g: 25 } }],
-    nozzle_results: [
-      {
-        nozzle_number: 1,
-        measurement_quality: "valid",
-        measured_dispensed_g: 24.8,
-      },
-    ],
-  },
+  record: compactRowRecord,
   timeText: "12:00 PM",
   simulated: true,
   divider: false,
   onPress: () => {},
 });
 assert.equal(compactRow.props.title, "Scheduled feeding");
-assert.equal(compactRow.props.meta, "12:00 PM");
+assert.equal(compactRow.props.meta, "Completed · 12:00 PM");
+assert.equal(
+  kit.FeedingRow({
+    record: {
+      ...compactRowRecord,
+      status: "rejected",
+      occurred_at: null,
+      time_basis: "unknown",
+    },
+    timeText: "10:20 PM",
+    simulated: true,
+    onPress: () => {},
+  }).props.meta,
+  "Rejected · received 10:20 PM",
+  "a receipt time is never shown as the feeding time",
+);
+const flat = (style) => Object.assign({}, ...[style].flat(Infinity));
+const stackedText = nodes(kit.ListRow(compactRow.props), "view")
+  .map((node) => flat(node.props.style))
+  .find((style) => style.flexDirection === "column" && style.gap === 2);
+assert.equal(
+  stackedText?.flexWrap,
+  "nowrap",
+  "phones put a wrapping column's second line beside the first",
+);
 assert.equal(
   compactRow.props.lines,
   undefined,
@@ -2504,6 +2530,32 @@ assert.equal(
   renderedProgress.props.children.props.style[1].width,
   "25%",
   "fresh progress is actual immediately too",
+);
+const hopper = harness(() =>
+  kit.ProgressBar({
+    pellets: true,
+    value: 25,
+    animated: false,
+    fill: "red",
+    accessibilityLabel: "Remaining",
+    accessibilityText: "Actual value",
+  }),
+).render();
+const hopperRows = hopper.props.children.map((row) =>
+  row.props.children.map(
+    (pellet) => flat(pellet.props.style).backgroundColor === "red",
+  ),
+);
+assert.equal(
+  hopperRows.map((row) => row.filter(Boolean).length).join(),
+  "0,0,0,3,10",
+  "13 of 50 pellets fill from the bottom, left to right",
+);
+assert.equal(hopperRows[3].slice(0, 4).join(), "true,true,true,false");
+assert.doesNotMatch(
+  JSON.stringify(hopper),
+  /wrap|%/,
+  "pellets use plain rows, which phones draw",
 );
 progressAnimated = false;
 renderedProgress = progressBar.render();

@@ -201,6 +201,8 @@ function load(relative, extra = "") {
           };
         if (name === "@/lib/appearance")
           return { useScheme: () => "light", useAppearance: () => "system" };
+        if (name === "@/lib/monitoring-time")
+          return load("src/lib/monitoring-time.ts");
         if (name.startsWith("@/lib/") || name.startsWith("@expo/ui")) return {};
         if (name.startsWith("@/") || name.startsWith(".")) {
           const local = name.startsWith("@/")
