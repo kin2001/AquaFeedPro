@@ -36,13 +36,23 @@ export function formatPhilippineTime(instant: string): string {
   }).format(date);
 }
 
-export function feedChronology(record: {
+type ExecutionTime = {
   occurred_at: string | null;
   time_basis: "measured" | "captured" | "unknown";
-  received_at: string;
-  started_at?: string | null;
-}): { instant: string; label: string } {
-  if (record.occurred_at === null || record.time_basis === "unknown")
+};
+
+/** False when only the server receipt time is known, so screens must not present it as the feeding time. */
+export function executionTimeKnown(record: ExecutionTime) {
+  return record.occurred_at !== null && record.time_basis !== "unknown";
+}
+
+export function feedChronology(
+  record: ExecutionTime & {
+    received_at: string;
+    started_at?: string | null;
+  },
+): { instant: string; label: string } {
+  if (record.occurred_at === null || !executionTimeKnown(record))
     return {
       instant: record.received_at,
       label: "Received · execution time unknown",

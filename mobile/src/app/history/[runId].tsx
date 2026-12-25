@@ -26,7 +26,18 @@ import {
   type DeviceUpdateReadContext,
 } from "@/lib/device-updates";
 import { readHistoryDetail } from "@/lib/manual-feed";
-import { feedChronology } from "@/lib/monitoring-time";
+import { executionTimeKnown, feedChronology } from "@/lib/monitoring-time";
+
+const timezone = "Asia/Manila";
+const dateTimeFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: timezone,
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+});
+const dateTime = (instant: string) => dateTimeFormat.format(new Date(instant));
 
 export default function FeedingDetailsScreen() {
   const { Typography } = useTheme();
@@ -161,7 +172,7 @@ export default function FeedingDetailsScreen() {
   const detail =
     validRoute && loaded?.key === requestKey ? loaded.detail : null;
   const record = detail?.record ?? null;
-  const timezone = "Asia/Manila";
+  const chronology = record ? feedChronology(record) : null;
   const error =
     !validRoute || failedKey === requestKey
       ? "This feeding record is not available for the selected feeder."
@@ -223,45 +234,39 @@ export default function FeedingDetailsScreen() {
               <KeyValue
                 divider
                 label="Requested"
-                value={new Date(record.created_at).toLocaleString(undefined, {
-                  timeZone: timezone,
-                })}
+                value={dateTime(record.created_at)}
               />
-              <KeyValue
-                divider
-                label={feedChronology(record).label}
-                value={new Date(feedChronology(record).instant).toLocaleString(
-                  undefined,
-                  { timeZone: timezone },
-                )}
-              />
-              <KeyValue
-                divider
-                label="Received by server"
-                value={new Date(record.received_at).toLocaleString(undefined, {
-                  timeZone: timezone,
-                })}
-              />
-              <KeyValue divider label="Time zone" value={timezone} />
+              {!executionTimeKnown(record) ? (
+                <KeyValue divider label="Execution time" value="Unknown" />
+              ) : chronology &&
+                chronology.instant !== record.started_at &&
+                chronology.instant !== record.completed_at ? (
+                <KeyValue
+                  divider
+                  label={chronology.label}
+                  value={dateTime(chronology.instant)}
+                />
+              ) : null}
               {record.started_at ? (
                 <KeyValue
                   divider
                   label="Started"
-                  value={new Date(record.started_at).toLocaleString(undefined, {
-                    timeZone: timezone,
-                  })}
+                  value={dateTime(record.started_at)}
                 />
               ) : null}
               {record.completed_at ? (
                 <KeyValue
                   divider
                   label="Completed"
-                  value={new Date(record.completed_at).toLocaleString(
-                    undefined,
-                    { timeZone: timezone },
-                  )}
+                  value={dateTime(record.completed_at)}
                 />
               ) : null}
+              <KeyValue
+                divider
+                label="Received by server"
+                value={dateTime(record.received_at)}
+              />
+              <KeyValue divider label="Time zone" value={timezone} />
             </View>
           </BentoCard>
           <View style={styles.group}>
@@ -273,14 +278,14 @@ export default function FeedingDetailsScreen() {
                 );
                 const requested =
                   target.dose.mode === "grams"
-                    ? `${target.dose.amount_g} g requested`
-                    : `Portion ${target.dose.fixed_portion_id} requested`;
+                    ? `${target.dose.amount_g} g`
+                    : `Portion ${target.dose.fixed_portion_id}`;
                 const measured =
                   result?.measurement_quality === "valid" &&
                   result.measured_dispensed_g !== null
                     ? targetSimulated
-                      ? `${result.measured_dispensed_g} g synthetic simulator reading`
-                      : `${result.measured_dispensed_g} g measured`
+                      ? `${result.measured_dispensed_g} g · simulated`
+                      : `${result.measured_dispensed_g} g`
                     : "Not measured";
                 return (
                   <BentoCard
@@ -339,10 +344,7 @@ export default function FeedingDetailsScreen() {
                   <KeyValue
                     divider
                     label="Start deadline"
-                    value={new Date(record.start_before).toLocaleString(
-                      undefined,
-                      { timeZone: timezone },
-                    )}
+                    value={dateTime(record.start_before)}
                   />
                 ) : null}
                 {record.nozzle_results.map((result) => (

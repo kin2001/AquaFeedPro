@@ -70,6 +70,7 @@ import {
   type GraphWindow,
   type MonitoringSnapshot,
 } from "@/lib/monitoring";
+import { feedChronology } from "@/lib/monitoring-time";
 import { readHistoryPage, type HistoryPage } from "@/lib/manual-feed";
 import {
   readConfiguration,
@@ -1368,8 +1369,9 @@ export default function HomeScreen() {
                 {feedPercent === null ? (
                   "—"
                 ) : (
+                  // Whole percent, rounded down so it never overstates the feed left.
                   <AnimatedNumber
-                    value={feedPercent}
+                    value={Math.floor(feedPercent)}
                     eligible={
                       feedFreshness === "fresh" && !activeData?.snapshotError
                     }
@@ -1391,7 +1393,7 @@ export default function HomeScreen() {
               <View style={styles.tileVisual}>
                 <ProgressBar
                   pellets
-                  low={lowFeed}
+                  fill={lowFeed ? Colors.warn : undefined}
                   scope={scopeKey}
                   value={feedPercent}
                   animated={
@@ -1474,7 +1476,10 @@ export default function HomeScreen() {
                 key={record.sequence_id}
                 record={record}
                 simulated={simulated}
-                timeText={`${activityTime(record.occurred_at ?? record.received_at, "Asia/Manila")} · ${record.occurred_at ? (record.started_at === record.occurred_at ? "Execution started" : "Completion reported") : "Received · execution time unknown"}`}
+                timeText={activityTime(
+                  feedChronology(record).instant,
+                  "Asia/Manila",
+                )}
                 divider={index > 0}
                 onPress={() =>
                   router.push({

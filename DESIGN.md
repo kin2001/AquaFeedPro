@@ -10,6 +10,8 @@ Visual revision: December 23, 2026 — Mono Ink, second edition (owner request).
 
 Addition: December 23, 2026 — dark theme and an Appearance choice in Settings (owner request).
 
+Corrections after the first phone test, December 23, 2026: feeding rows show title, then status and time ("received" when only the server time is known). Phones and browsers lay out wrapping columns, `wrap-reverse` and percent-sized items differently, so do not use them.
+
 ## 1. Purpose and scope
 
 AquaFeed Pro is a phone-first application for monitoring dissolved oxygen (DO), monitoring remaining feed, managing multiple feeding schedules, issuing confirmed manual feeding commands, reviewing feeding history, and pairing or removing feeder devices.
@@ -53,8 +55,8 @@ This document specifies the approved design, not an assertion that the firmware 
 | `accent` / `accent-on-ink` | `#18181B` / `#F4F4F5` | `#F4F4F5` / `#F4F4F5` | Live data: oxygen line, feed pellets, day track |
 | `on-ink-line` | `rgba(250, 250, 250, 0.16)` | same | Graph grid and tracks on the black panel |
 | `good` / `good-soft` | `#17733F` / `#E3F3E8` | `#5CD68D` / `#12331F` | Completed, online, within limits |
-| `warn` / `warn-soft` | `#945200` / `#FCEFD6` | `#F2B24C` / `#3A2A0C` | Needs attention, low feed, outside limits |
-| `danger` / `danger-soft` | `#B42D26` / `#FBE7E5` | `#FF8A80` / `#40191A` | Failed, errors, unread badge |
+| `warn` / `warn-soft` | `#945200` / `#FCEFD6` | `#F2B24C` / `#3A2A0C` | Low feed, partial feedings, outside limits |
+| `danger` / `danger-soft` | `#B42D26` / `#FBE7E5` | `#FF8A80` / `#40191A` | Failed, errors, the Needs attention total, unread badge |
 | `disabled-background` | `#E4E4E7` | `#27272A` | Disabled buttons |
 | `disabled-text` | `#606068` | `#94949E` | Disabled labels |
 | `inverse-disabled-background` | `#52525B` | `#52525B` | Disabled button on the black block |

@@ -57,7 +57,9 @@ function confirmClear() {
 
 export default function NotificationsScreen() {
   const { Typography } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  // Small phones and large text: stack the row buttons so the message keeps its room.
+  const stackActions = width / fontScale < 360;
   const alerts = useAlerts();
   const unread = useUnreadCount();
   const { installationId, devices, refreshDevices, selectDevice } =
@@ -167,7 +169,9 @@ export default function NotificationsScreen() {
                 stackMeta={width < 480}
                 lines={[line]}
                 trailingAction={
-                  <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                  <View
+                    style={{ flexDirection: stackActions ? "column" : "row" }}
+                  >
                     {!entry.read ? (
                       <IconButton
                         icon="check"

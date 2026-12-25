@@ -32,8 +32,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { resolveButtonState } from "./button-state";
-import { feedingSummary, statusKind } from "./feed-status";
+import { feedingSummary, statusKind, statusText } from "./feed-status";
 import type { HistoryRecord } from "@/lib/manual-feed";
+import { executionTimeKnown } from "@/lib/monitoring-time";
 import {
   Motion,
   MotionPressable,
@@ -1215,7 +1216,7 @@ export function KeyValue({
         divider && styles.divider,
       ]}
     >
-      <Text style={Typography.supporting}>{label}</Text>
+      <Text style={[Typography.supporting, styles.keyValueLabel]}>{label}</Text>
       {text ? (
         <Text
           selectable={selectable}
@@ -1283,6 +1284,7 @@ export function FeedingRow({
 }) {
   const title =
     record.source === "scheduled" ? "Scheduled feeding" : "Manual feeding";
+  const time = executionTimeKnown(record) ? timeText : `received ${timeText}`;
   const requested = record.targets
     .map(
       (target) =>
@@ -1295,13 +1297,13 @@ export function FeedingRow({
       icon={statusIcons[statusKind(record.status)]}
       iconStatus={statusKind(record.status)}
       title={title}
-      meta={timeText}
+      meta={`${statusText(record.status)} · ${time}`}
       stackMeta
       compact
       divider={divider}
       trailing="chevron"
       onPress={onPress}
-      accessibilityLabel={`${title}. ${timeText}. ${feedingSummary(record, simulated)}. ${requested}. Opens feeding details.`}
+      accessibilityLabel={`${title}. ${time}. ${feedingSummary(record, simulated)}. ${requested}. Opens feeding details.`}
     />
   );
 }
@@ -1405,7 +1407,7 @@ export function ProgressBar({
   scope = "feed-meter",
   tone = "light",
   pellets = false,
-  low = false,
+  fill,
 }: {
   value: number;
   accessibilityLabel: string;
@@ -1415,8 +1417,8 @@ export function ProgressBar({
   tone?: "light" | "dark";
   /** Draws the hopper: 50 pellets, 2% each, filling from the bottom. */
   pellets?: boolean;
-  /** Amber fill: this amount wants attention. */
-  low?: boolean;
+  /** Status colour for an amount that wants attention. */
+  fill?: string;
 }) {
   const { Colors } = useTheme();
   const styles = useStyles();
@@ -1444,16 +1446,20 @@ export function ProgressBar({
       }
     >
       {pellets ? (
-        Array.from({ length: 50 }, (_, index) => (
-          <View
-            key={index}
-            style={[
-              styles.pellet,
-              index < filled && {
-                backgroundColor: low ? Colors.warn : Colors.accent,
-              },
-            ]}
-          />
+        [4, 3, 2, 1, 0].map((row) => (
+          <View key={row} style={styles.hopperRow}>
+            {Array.from({ length: 10 }, (_, column) => (
+              <View
+                key={column}
+                style={[
+                  styles.pellet,
+                  row * 10 + column < filled && {
+                    backgroundColor: fill ?? Colors.accent,
+                  },
+                ]}
+              />
+            ))}
+          </View>
         ))
       ) : (
         <Animated.View
@@ -1463,7 +1469,7 @@ export function ProgressBar({
               width: `${value * progress}%`,
             },
             tone === "dark" && styles.progressFillDark,
-            low && { backgroundColor: Colors.warn },
+            fill !== undefined && { backgroundColor: fill },
           ]}
         />
       )}
@@ -2260,6 +2266,8 @@ const useStyles = themed(({ dark, Colors, Typography }) =>
     },
     listTitleStacked: {
       flexDirection: "column",
+      // A wrapping column moves the second line beside the first on phones.
+      flexWrap: "nowrap",
       alignItems: "flex-start",
       gap: 2,
     },
@@ -2288,6 +2296,8 @@ const useStyles = themed(({ dark, Colors, Typography }) =>
       alignItems: "stretch",
       gap: 4,
     },
+    // Both sides give way, so a long label cannot squeeze the value mid-word.
+    keyValueLabel: { flexShrink: 1 },
     keyValueText: {
       ...Typography.listTitle,
       textAlign: "right",
@@ -2346,19 +2356,16 @@ const useStyles = themed(({ dark, Colors, Typography }) =>
     statCaptionNext: {
       marginTop: Spacing.half,
     },
-    // wrap-reverse stacks full rows from the bottom, like feed in a hopper.
+    // Plain rows: phones did not draw the wrapped, percent-sized version browsers did.
     hopper: {
       // Keeps pellets pellet-sized on tablets.
       maxWidth: 200,
-      flexDirection: "row",
-      flexWrap: "wrap-reverse",
-      marginHorizontal: -2,
+      gap: 4,
     },
+    hopperRow: { flexDirection: "row", gap: 4 },
     pellet: {
-      // Ten to a row, with 1% spare so rounding never wraps one early.
-      width: "7.4%",
-      aspectRatio: 1.4,
-      margin: "1.25%",
+      flex: 1,
+      height: 7,
       borderRadius: Radii.pill,
       backgroundColor: Colors.progressTrack,
     },
